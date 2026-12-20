@@ -37,16 +37,6 @@ const expectedFramePeriod = 1000 / 60;
 /** mousemove/lag limit, in uv units per expected frame */
 const MOUSE_LAG_LIMIT = expectedFramePeriod * 2;
 
-/**
- * The shaders use `res` as a frequency reference, not as the real texture size:
- * the noise is sampled at `uv * res` and the blur radius is `direction / res`.
- * Feeding them the live pixel size meant every resize (and every ladder step)
- * changed the grain and the blur, so the field visibly popped. A constant
- * reference keeps the pattern fixed in uv space, which makes both the window
- * resize and the resolution ladder invisible.
- */
-const REFERENCE_RES = [720, 450];
-
 export const FeedbackRenderer: (regl: Regl) => {onFrame: (frame: FrameInfo) => void, onPress: PressListener, onMove: MouseMoveListener} = (regl: Regl) => {
     // pointer state lives in plain numbers: no allocation per event or per frame
     let targetX = -1, targetY = -1
@@ -85,7 +75,7 @@ export const FeedbackRenderer: (regl: Regl) => {onFrame: (frame: FrameInfo) => v
     const mousePos = [-1, -1]
     const mouseVel = [0, 0]
     const aspectVec = [1, 1]
-    const res = REFERENCE_RES
+    const res = [0, 0]
 
     const timestamp = (Date.now() / 1000) % 1000;
 
@@ -173,6 +163,8 @@ export const FeedbackRenderer: (regl: Regl) => {onFrame: (frame: FrameInfo) => v
         sizeY = height
         aspect = width / height
         aspectVec[0] = aspect
+        res[0] = width
+        res[1] = height
     }
 
     return {
