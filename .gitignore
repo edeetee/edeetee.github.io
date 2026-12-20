@@ -13,3 +13,7 @@ out/*
 Backup
 
 .DS_Store
+# next-image-export-optimizer: output goes to out/, but `next dev` and the CLI
+# also leave on-demand copies and a hashes cache next to the sources
+public/**/nextImageExportOptimizer
+public/images/next-image-export-optimizer-hashes.json

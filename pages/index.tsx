@@ -10,9 +10,9 @@ const Home: React.FC = () => {
         <Head>
             <title>Edward Taylor</title>
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <link rel="icon" type="image/png" href="/favicon/16.png"></link>
-            <link rel="icon" sizes="32x32" type="image/png" href="/favicon/32.png"></link>
-            <link rel="icon" sizes="64x64" type="image/png" href="/favicon/64.png"></link>
+            <link rel="icon" sizes="16x16" type="image/webp" href="/favicon/16.webp"></link>
+            <link rel="icon" sizes="32x32" type="image/webp" href="/favicon/32.webp"></link>
+            <link rel="icon" sizes="64x64" type="image/webp" href="/favicon/64.webp"></link>
         </Head>
 
         <CanvasRenderer buildRenderer={FeedbackRenderer} />

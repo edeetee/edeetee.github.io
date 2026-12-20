@@ -284,7 +284,7 @@ export const portfolioItems: PortfolioItem[] = [
                     <li>Graphing algorithms</li>
                 </ul>
             </p>
-            <a href='https://app.accessquest.com'> <Image style={{ width: '100%' }} src={require("@public/images/smart_access_screenshot.jpg")} disableLink /> </a>
+            <a href='https://app.accessquest.com'> <Image style={{ width: '100%' }} src={require("@public/images/smart_access_screenshot.webp")} disableLink /> </a>
             </>
     },
     {

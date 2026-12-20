@@ -18,10 +18,9 @@ html {
     background: #000;
 }
 
-* {
-    transition: all .5s;
-}
-
+/* no blanket `* { transition: all }`: it made every element transition every
+   animatable property, so layout and state changes recalculated transitions on
+   dozens of nodes. Transitions are declared per element instead. */
 p div {
     line-height: 1.4em;
 }
@@ -42,10 +41,15 @@ li {
 /* http://mrmrs.io/links/ */
 a,
 a h1 {
-    transition: all .4s;
+    transition: color .4s, background-color .4s, font-weight .4s;
     color: #0080ff;
     cursor: pointer;
     text-decoration: none;
+}
+
+/* children of a link swap colour/background on hover, so they carry the transition */
+a * {
+    transition: color .4s, background-color .4s, font-weight .4s;
 }
 
 a:hover>* {

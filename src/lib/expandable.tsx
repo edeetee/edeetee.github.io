@@ -7,6 +7,8 @@ export const Expandable = ({ expanded, children, horizontal = false }: { expande
         display: 'grid',
         gridTemplateRows: horizontal ? 'initial' : t,
         gridTemplateColumns: !horizontal ? 'initial' : t,
+        // only the grid tracks animate; this used to come from a global `* { transition: all }`
+        transition: 'grid-template-rows .5s, grid-template-columns .5s',
     }}>
         <div style={{ overflow: 'hidden', }}>
             <div>{children}</div>

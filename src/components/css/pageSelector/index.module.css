@@ -8,8 +8,15 @@ h2 .selected {
     font-weight: bold;
 }
 
+.selector h2,
+.selected h2 {
+    /* font-weight is the one that matters for feel: Chrome interpolates the bold
+       swap, so the titles widen smoothly instead of jumping the whole row.
+       `all` was doing this before via the blanket `* { transition: all }`. */
+    transition: background-color .2s, border-color .2s, color .2s, font-weight .2s;
+}
+
 .selector h2 {
-    transition: all .2s;
     background: transparent;
 }
 

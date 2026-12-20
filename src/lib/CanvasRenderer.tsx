@@ -1,11 +1,24 @@
-import React, { CSSProperties, useEffect } from "react";
+import React, { CSSProperties, useEffect, useRef } from "react";
 import REGL, { Regl } from "regl";
-import vec from "fast-vector";
 import { constrain } from "./constrain";
-import Image from "next/image";
 
-const RES_MULTIPLIER = 1 / 2;
-const FPS = 60;
+/** resolution multipliers, in ascending order: the ladder picks one of these */
+const RESOLUTION_LEVELS = [1 / 5, 1 / 4, 0.3, 3 / 8, 1 / 2];
+const DEFAULT_LEVEL = RESOLUTION_LEVELS.length - 1;
+/** coarse pointers (phones/tablets) start one rung down */
+const COARSE_LEVEL = DEFAULT_LEVEL - 1;
+
+/** the effect is a soft accumulation field: 30fps looks the same and costs half as much */
+const TARGET_FPS = 30;
+const FRAME_INTERVAL = 1000 / TARGET_FPS;
+/** a rendered frame taking longer than this means we're dropping below the target */
+const SLOW_FRAME = FRAME_INTERVAL * 1.4;
+/** keep-up threshold for climbing the ladder again */
+const FAST_FRAME = FRAME_INTERVAL * 1.1;
+/** how many rendered frames per ladder evaluation */
+const SAMPLE_FRAMES = 30;
+/** with prefers-reduced-motion, render this many frames to settle, then hold the still image */
+const SETTLE_FRAMES = 90;
 
 export interface MouseMoveListener {
     (x: number, y: number): void;
@@ -15,138 +28,269 @@ export interface PressListener {
     (pressed: boolean): void;
 }
 
+/** what a renderer gets per frame: the clock and the current drawing buffer size */
+export type FrameInfo = {
+    time: number;
+    viewportWidth: number;
+    viewportHeight: number;
+};
+
 export type BuildRenderer = (regl: Regl) => {
-    onFrame: (ctx: REGL.DefaultContext) => void;
+    onFrame: (frame: FrameInfo) => void;
     onMove?: (x: number, y: number) => void;
     onPress?: (pressed: boolean) => void;
 };
 
-export class SmoothedMouse {
-    private target: vec = new vec(0, 0);
-    private current: vec = new vec(0, 0);
-    uninitialized = true;
-
-    get pos() {
-        return this.current;
-    }
-
-    get rawPos() {
-        return this.target;
-    }
-
-    get diff() {
-        return this.target.sub(this.current);
-    }
-
-    setMousePos(new_target: vec) {
-        this.target = new_target;
-        if (this.uninitialized) {
-            this.current = this.target;
-            this.uninitialized = false;
-        }
-    }
-
-    update(limit: number, aspect = 1.0, mult = 1.0) {
-        const diff = vec.div(this.diff.mul(mult).limit(limit), aspect, 1);
-        this.current = this.current.add(diff);
-    }
-}
+const noop = () => undefined;
 
 type CanvasRendererProps = { buildRenderer: BuildRenderer } & React.DetailedHTMLProps<
     React.CanvasHTMLAttributes<HTMLCanvasElement>,
     HTMLCanvasElement
 >;
 
+/**
+ * Wires a WebGL canvas to a renderer, with an adaptive resolution ladder and a
+ * single rAF loop that stops when the canvas can't be seen.
+ * Returns a cleanup function.
+ */
 function makeRendererOnCanvas(
-    canvasRef: React.RefObject<HTMLCanvasElement>,
+    canvas: HTMLCanvasElement,
     buildRenderer: BuildRenderer,
-) {
-    if (window === undefined) return;
+): () => void {
+    // alpha:false lets the compositor skip blending the canvas with the page
+    const context = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false });
 
-    const canvas = canvasRef.current;
-
-    const glContext = canvas?.getContext("webgl") || undefined;
-
-    function updateSize() {
-        if (canvas && glContext) {
-            canvas.width = window.innerWidth * RES_MULTIPLIER;
-            canvas.height = window.innerHeight * RES_MULTIPLIER;
-            glContext.viewport(0, 0, canvas.width, canvas.height);
-        }
+    if (!context) {
+        return noop;
     }
 
-    window.addEventListener("resize", updateSize);
+    const glContext: WebGLRenderingContext = context;
 
-    updateSize();
-
-    const regl = REGL({
-        // pixelRatio: 0.001,
-        // canvas: canvas,
-        gl: glContext,
-        extensions: [
-            "OES_texture_float",
-            "WEBGL_color_buffer_float",
-        ],
-        optionalExtensions: ["EXT_color_buffer_float", "OES_texture_float_linear",],
-        onDone(err) {
-            if (err != null) console.log(err);
-            console.log("done");
-            canvasRef.current?.style.setProperty("display", "initial");
-        },
-    });
+    let regl: Regl;
+    try {
+        regl = REGL({
+            gl: glContext,
+            extensions: [
+                "OES_texture_float",
+                "WEBGL_color_buffer_float",
+            ],
+            optionalExtensions: ["EXT_color_buffer_float", "OES_texture_float_linear"],
+            onDone(err) {
+                if (err != null) console.log(err);
+            },
+        });
+    } catch (e) {
+        // no float render targets (or no WebGL): stay hidden, the page is black underneath
+        console.error(e);
+        return noop;
+    }
 
     const renderer = buildRenderer(regl);
 
-    function updateMouse(pageX: number, pageY: number) {
-        const x = constrain((pageX - window.scrollX) / window.innerWidth, 0, 1);
-        const y = constrain(1 - (pageY - window.scrollY) / window.innerHeight, 0, 1);
+    // ---- resolution ladder -------------------------------------------------
+    let level = window.matchMedia("(pointer: coarse)").matches ? COARSE_LEVEL : DEFAULT_LEVEL;
+    // after a downgrade we never climb back past the level that failed
+    let ceiling = level;
+    let frameCount = 0;
+    let sampleTotal = 0;
 
-        if (renderer.onMove) renderer.onMove(x, y);
+    // Setting canvas.width/height clears the drawing buffer immediately, so doing it
+    // from a resize timer paints one black frame. Instead the size is applied inside
+    // the frame callback, right before the redraw that fills it again.
+    let pendingResize = false;
+
+    function requestSize() {
+        pendingResize = true;
+    }
+
+    function applySize() {
+        pendingResize = false;
+        const scale = RESOLUTION_LEVELS[level];
+        const width = Math.max(1, Math.round(window.innerWidth * scale));
+        const height = Math.max(1, Math.round(window.innerHeight * scale));
+        if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
+            glContext.viewport(0, 0, width, height);
+        }
+    }
+
+    /** a rendered frame's duration, averaged over a window of frames */
+    function recordFrameDuration(dt: number) {
+        frameCount++;
+        sampleTotal += dt;
+        if (frameCount < SAMPLE_FRAMES) return;
+
+        const average = sampleTotal / SAMPLE_FRAMES;
+        frameCount = 0;
+        sampleTotal = 0;
+
+        if (average > SLOW_FRAME && level > 0) {
+            level--;
+            ceiling = level;
+            requestSize();
+        } else if (average < FAST_FRAME && level < ceiling) {
+            level++;
+            requestSize();
+        }
+    }
+
+    // ---- pointer: one passive listener, read once per rendered frame -------
+    let pointerX = 0.5;
+    let pointerY = 0.5;
+
+    function onPointerMove(ev: PointerEvent) {
+        pointerX = constrain(ev.clientX / window.innerWidth, 0, 1);
+        pointerY = constrain(1 - ev.clientY / window.innerHeight, 0, 1);
     }
 
     function onPress(pressed: boolean) {
         if (renderer.onPress) renderer.onPress(pressed);
     }
 
-    document.body.addEventListener("touchmove", (ev) =>
-        updateMouse(ev.touches[0].pageX, ev.touches[0].pageY),
-    );
-    document.body.addEventListener("mousemove", (ev) => updateMouse(ev.pageX, ev.pageY));
-    document.body.addEventListener("mouseover", (ev) => updateMouse(ev.pageX, ev.pageY));
+    const press = () => onPress(true);
+    const release = () => onPress(false);
 
-    document.body.addEventListener("mousedown", () => onPress(true));
-    document.body.addEventListener("touchstart", () => onPress(true));
+    // ---- pause when the canvas can't be seen -------------------------------
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reducedMotion = reducedMotionQuery.matches;
+    let settledFrames = 0;
 
-    document.body.addEventListener("touchend", () => onPress(false));
-    document.body.addEventListener("touchcancel", () => onPress(false));
-    document.body.addEventListener("mouseup", () => onPress(false));
+    let pageVisible = !document.hidden;
+    let onScreen = true;
 
-    let lastRenderTime = Date.now();
+    const onVisibilityChange = () => {
+        pageVisible = !document.hidden;
+    };
+    const onReducedMotionChange = () => {
+        reducedMotion = reducedMotionQuery.matches;
+        settledFrames = 0;
+    };
 
-    regl.frame((ctx) => {
-        const now = Date.now();
-        const dt = now - lastRenderTime;
-        if (dt > 1000 / FPS) {
-            lastRenderTime = now;
-            renderer.onFrame(ctx);
+    const intersectionObserver = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries) => {
+        for (const entry of entries) onScreen = entry.isIntersecting;
+    });
+    intersectionObserver?.observe(canvas);
+
+    // older Safari only has the deprecated addListener/removeListener pair
+    const listenReducedMotion = (fn: () => void) => {
+        if (reducedMotionQuery.addEventListener) reducedMotionQuery.addEventListener("change", fn);
+        else reducedMotionQuery.addListener(fn);
+    };
+    const unlistenReducedMotion = (fn: () => void) => {
+        if (reducedMotionQuery.removeEventListener) reducedMotionQuery.removeEventListener("change", fn);
+        else reducedMotionQuery.removeListener(fn);
+    };
+
+    // No debounce: while dragging, a deferred resize leaves the canvas at its old
+    // bitmap size and the browser stretches it, which is the visible "half resized"
+    // look. It is applied on the next frame instead (see pendingResize).
+    const onResize = () => requestSize();
+
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerdown", press, { passive: true });
+    window.addEventListener("pointerup", release, { passive: true });
+    window.addEventListener("pointercancel", release, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    listenReducedMotion(onReducedMotionChange);
+
+    applySize();
+
+    let lastRenderTime = 0;
+    let accumulator = 0;
+    let revealed = false;
+
+    // the renderer only needs the size and the clock, and both are read after any
+    // pending resize has been applied
+    const frameInfo: FrameInfo = { time: 0, viewportWidth: canvas.width, viewportHeight: canvas.height };
+
+    const frame = regl.frame((ctx) => {
+        const now = performance.now();
+        const dt = lastRenderTime === 0 ? FRAME_INTERVAL : now - lastRenderTime;
+
+        if (!pageVisible || !onScreen) {
+            // don't accumulate the time we spent paused
+            lastRenderTime = 0;
+            accumulator = 0;
             return;
         }
+
+        if (reducedMotion) {
+            // render a few frames so the field settles, then hold the still image
+            if (settledFrames >= SETTLE_FRAMES && !pendingResize) {
+                lastRenderTime = 0;
+                accumulator = 0;
+                return;
+            }
+        } else {
+            accumulator += dt;
+            // a pending resize jumps the 30fps queue: the canvas is stale until it is
+            // applied, and the browser stretches it while the window moves
+            if (accumulator < FRAME_INTERVAL && !pendingResize) return;
+            accumulator = pendingResize ? 0 : accumulator - FRAME_INTERVAL;
+        }
+
+        // resizing clears the canvas, so it has to happen in the same frame as the
+        // draw below, never between two presented frames
+        if (pendingResize) {
+            applySize();
+            settledFrames = 0;
+        }
+        if (reducedMotion) settledFrames++;
+
+        if (lastRenderTime !== 0) recordFrameDuration(dt);
+        lastRenderTime = now;
+
+        // the size comes from the canvas itself: regl's ctx was polled before we
+        // resized it, so its viewport fields are one frame stale here
+        frameInfo.time = ctx.time;
+        frameInfo.viewportWidth = canvas.width;
+        frameInfo.viewportHeight = canvas.height;
+
+        if (renderer.onMove) renderer.onMove(pointerX, pointerY);
+        renderer.onFrame(frameInfo);
+
+        // reveal only once there is something drawn: showing the canvas before its
+        // first frame presents an empty black buffer, and the 30fps gate can skip
+        // that frame
+        if (!revealed) {
+            revealed = true;
+            canvas.style.setProperty("display", "block");
+        }
     });
+
+    return () => {
+        frame.cancel();
+        intersectionObserver?.disconnect();
+        window.removeEventListener("pointermove", onPointerMove);
+        window.removeEventListener("pointerdown", press);
+        window.removeEventListener("pointerup", release);
+        window.removeEventListener("pointercancel", release);
+        window.removeEventListener("resize", onResize);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+        unlistenReducedMotion(onReducedMotionChange);
+        regl.destroy();
+    };
 }
 
 export const CanvasRenderer = ({ buildRenderer, ...props }: CanvasRendererProps) => {
-    const canvasRef = React.createRef<HTMLCanvasElement>();
+    const canvasRef = useRef<HTMLCanvasElement>(null);
 
     const { style, ...otherProps } = props;
 
     useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+
+        // a broken WebGL setup must never take the page down with it
         try {
-            // throw new Error("test");
-            makeRendererOnCanvas(canvasRef, buildRenderer);
+            return makeRendererOnCanvas(canvas, buildRenderer);
         } catch (e) {
             console.error(e);
+            return;
         }
-    });
+    }, [buildRenderer]);
 
     const posStyle: CSSProperties = {
         position: "fixed",

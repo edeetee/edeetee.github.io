@@ -1,4 +1,3 @@
-const optimizedImages = require('next-optimized-images');
 const BundleAnalyzerPlugin = require('webpack-bundle-analyzer').BundleAnalyzerPlugin;
 const createMdx = require('@next/mdx');
 
@@ -21,31 +20,32 @@ const nextConfig = {
     return config
   },
   output: 'export',
+
+  // Responsive images for a static export: next/image renders the srcset, and
+  // `next-image-export-optimizer` (run after `next build`, see package.json)
+  // generates every width it referenced as webp.
   images: {
-    unoptimized: true
+    loader: "custom",
+    // trimmed: the content column is 1000px wide at most, so 1920 is the
+    // largest variant that can ever be picked, and 1440 covers 2x displays
+    imageSizes: [96, 128, 256, 384],
+    deviceSizes: [640, 828, 1080, 1440, 1920],
   },
+  transpilePackages: ["next-image-export-optimizer"],
+  env: {
+    nextImageExportOptimizer_imageFolderPath: "public/images",
+    nextImageExportOptimizer_exportFolderPath: "out",
+    nextImageExportOptimizer_quality: "75",
+    nextImageExportOptimizer_storePicturesInWEBP: "true",
+    nextImageExportOptimizer_exportFolderName: "nextImageExportOptimizer",
 
-  // images: {
-  //   loader: "custom",
-  //   // imageSizes: [16, 384],
-  // },
-  // transpilePackages: ["next-image-export-optimizer"],
-  // env: {
-  //   nextImageExportOptimizer_imageFolderPath: "public/images",
-  //   nextImageExportOptimizer_exportFolderPath: "out",
-  //   nextImageExportOptimizer_quality: "75",
-  //   nextImageExportOptimizer_storePicturesInWEBP: "true",
-  //   nextImageExportOptimizer_exportFolderName: "nextImageExportOptimizer",
+    // no 10px placeholders: the images sit on a black field and a solid
+    // background colour costs nothing, while the extra files and inline
+    // background URLs cost a request each
+    nextImageExportOptimizer_generateAndUseBlurImages: "false",
 
-  //   // If you do not want to use blurry placeholder images, then you can set
-  //   // nextImageExportOptimizer_generateAndUseBlurImages to false and pass
-  //   // `placeholder="empty"` to all <ExportedImage> components.
-  //   nextImageExportOptimizer_generateAndUseBlurImages: "true",
-
-  //   // If you want to cache the remote images, you can set the time to live of the cache in seconds.
-  //   // The default value is 0 seconds.
-  //   nextImageExportOptimizer_remoteImageCacheTTL: "0",
-  // },
+    nextImageExportOptimizer_remoteImageCacheTTL: "0",
+  },
 }
 
 const withMDX = require('@next/mdx')({
