@@ -164,7 +164,7 @@ h4 {
 
     h1 {
         font-size: 2em !important;
-        margin: 16px 16px 0px 0px !important;
+        margin: 8px 16px 0px 0px !important;
         color: #a5a5a5 !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
@@ -172,12 +172,12 @@ h4 {
 
     h2 {
         font-size: 1.5em !important;
-        margin: 16px 0px 0 !important;
+        margin: 8px 0px 0 !important;
     }
 
     h3 {
         font-size: 1.25em !important;
-        margin: 8px 0px 6px !important;
+        margin: 6px 0px 6px !important;
     }
 
 
