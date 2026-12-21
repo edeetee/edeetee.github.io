@@ -153,16 +153,14 @@ const StarboardFlair = () => (
 // four waypoints at alternating offsets above and below the centre, joined by a dotted
 // path. The dots sit on the smooth easing curve between waypoints, meandered by a
 // single octave of Perlin noise so the route flows like a hand-drawn path instead of a
-// ruled dotted stroke. Spread
-// across a wider 640x44 band so it fills the whitespace beside the short "Smart Access"
-// title.
+// ruled dotted stroke.
 const PS = 0.95;
 
 // [x0, y0, x1, y1, x2, y2, x3, y3] cubic segments easing through the four waypoints
 const ROUTE: [number, number, number, number, number, number, number, number][] = [
-    [64, 14.5, 121, 14.5, 178, 29.5, 235, 29.5],
-    [235, 29.5, 292, 29.5, 349, 14.5, 406, 14.5],
-    [406, 14.5, 463, 14.5, 519, 29.5, 576, 29.5],
+    [9, 14.5, 44, 14.5, 78, 29.5, 113, 29.5],
+    [113, 29.5, 148, 29.5, 182, 14.5, 217, 14.5],
+    [217, 14.5, 252, 14.5, 286, 29.5, 321, 29.5],
 ];
 
 // one octave of 1D Perlin-style noise: random gradients at integer lattice points,
@@ -182,13 +180,12 @@ const RouteDots = () => {
     const dots: React.ReactNode[] = [];
     let k = 0;
     for (const [x0, y0, x1, y1, x2, y2, x3, y3] of ROUTE) {
-        for (let s = 0; s < 24; s++, k++) {
-            const t = s / 24;
+        for (let s = 0; s < 15; s++, k++) {
+            const t = s / 15;
             const u = 1 - t;
             const x = u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3;
             const y = u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3;
-            // taper the meander to zero at the waypoints so the path meets the icons
-            const yMeander = y + perlin(x * 0.0055 + 2.3) * 3.0;
+            const yMeander = y + perlin(x * 0.0085 + 2.3) * 3.0;
             dots.push(<circle key={k} cx={x} cy={yMeander} r={0.95} fillOpacity="0.5" />);
         }
     }
@@ -198,10 +195,10 @@ const RouteDots = () => {
 const AccessFlair = () => (
     <>
         <RouteDots />
-        <Pin x={64} y={14.5 + PIN_HALF * PS} s={PS} />
-        <TactileDots x={235} y={29.5} s={PS} />
-        <WarningSign x={406} y={14.5 + 0.5} s={PS} />
-        <TactileBars x={576} y={29.5} s={PS} />
+        <Pin x={9} y={14.5 + PIN_HALF * PS} s={PS} />
+        <TactileDots x={113} y={29.5} s={PS} />
+        <WarningSign x={217} y={14.5 + 0.5} s={PS} />
+        <TactileBars x={321} y={29.5} s={PS} />
     </>
 );
 
@@ -213,13 +210,8 @@ export const CvHeading: React.FC<{ title: string; sub: string; motif: Motif }> =
             {title}
             <span className={styles.sub}>{sub}</span>
         </h2>
-        <div className={`${styles.flair} ${motif === "access" ? styles.wide : ""}`} aria-hidden="true">
-            <svg
-                viewBox={motif === "access" ? "0 0 640 44" : "0 0 400 44"}
-                preserveAspectRatio="xMaxYMid meet"
-                aria-hidden="true"
-                focusable="false"
-            >
+        <div className={styles.flair} aria-hidden="true">
+            <svg viewBox="0 0 400 44" preserveAspectRatio="xMaxYMid meet" aria-hidden="true" focusable="false">
                 {motif === "starboard" ? <StarboardFlair /> : <AccessFlair />}
             </svg>
         </div>
