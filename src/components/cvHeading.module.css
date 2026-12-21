@@ -1,0 +1,55 @@
+/* Section heading row: title on the left, ornament right-aligned in the rest of the line.
+   The global h2 margins move onto .header so the ornament centres against the title. */
+.header {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    margin: 40px 0 18px;
+}
+
+.title {
+    margin: 0 !important;
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.sub {
+    font-size: 12px;
+    display: block;
+}
+
+.flair {
+    flex: 1 1 220px;
+    max-width: 400px;
+    min-width: 0;
+    margin-left: auto;
+    height: 44px;
+}
+
+/* Smart Access has a short title, so its ornament can span the wider whitespace */
+.wide {
+    max-width: 640px;
+}
+
+.flair svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* on narrow screens the title wraps, so the ornament would only crowd it */
+@media screen and (max-width: 720px) {
+    .flair {
+        display: none;
+    }
+}
+
+@media print {
+    .header {
+        margin: 8px 0 0 !important;
+    }
+
+    .flair {
+        height: 42px;
+    }
+}
