@@ -7,10 +7,15 @@
     margin: 40px 0 18px;
 }
 
-.title {
-    margin: 0 !important;
+.titleWrap {
     flex: 0 1 auto;
     min-width: 0;
+    max-width: 100%;
+}
+
+.title {
+    margin: 0 !important;
+    white-space: nowrap;
 }
 
 .sub {

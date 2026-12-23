@@ -11,9 +11,9 @@ import { Assistive } from "@components/assistive";
 import styles from './index.module.css'
 import { Events } from "@components/visuals";
 import { History } from "@components/history";
-import { ContentExpander } from "@components/contentExpander";
 import { AnimatedMe } from "@components/animated_me";
 import { Expandable } from "@src/lib/expandable";
+import { FitHeading } from "@src/lib/fitHeading";
 import { usePathname } from 'next/navigation'
 
 interface PageInfo {
@@ -37,7 +37,6 @@ export const Main: React.FC = () => {
     const initial_page = pageOptions.find(info => info.url == usePathname())
 
     const [selectedPage, selectPage] = useState<PageInfo | null>(initial_page || null)
-    const [showExtra, setShowExtra] = useState(false);
     const lastSelectedPage = useRef(selectedPage);
 
     const contentRef = useRef<HTMLDivElement>(null)
@@ -49,6 +48,21 @@ export const Main: React.FC = () => {
             selectPage(initial_page)
         }
         setInitialRenderComplete(true);
+    }, []);
+
+    // On phones the outer document is locked; only the app shell scrolls.
+    useEffect(() => {
+        if (!window.matchMedia("(pointer: coarse)").matches) return;
+        const pin = () => {
+            if (window.scrollY !== 0) window.scrollTo(0, 0);
+        };
+        pin();
+        window.addEventListener("scroll", pin, { passive: true });
+        window.addEventListener("resize", pin);
+        return () => {
+            window.removeEventListener("scroll", pin);
+            window.removeEventListener("resize", pin);
+        };
     }, []);
 
     //copy state to history on page change
@@ -67,7 +81,7 @@ export const Main: React.FC = () => {
     const showContent = selectedPage != null;
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', alignItems: 'stretch' }} >
+        <div className={styles.appRoot} >
             {/* <About /> */}
             <img
                 src="/images/bg.webp"
@@ -82,13 +96,13 @@ export const Main: React.FC = () => {
                 }}
             />
 
-            <h1 className="not-print" style={{ marginRight: 0, textAlign: 'right', margin: '5vh 5vw' }}>Edward Taylor</h1>
-            <div className="print-only" style={{ display: 'flex', flexDirection: 'row', width: '100%', justifyContent: 'space-between', }} >
+            <h1 className={`not-print ${styles.name}`}>Edward Taylor</h1>
+            <div className="print-only" suppressHydrationWarning style={{ display: 'flex', flexDirection: 'row', width: '100%', justifyContent: 'space-between', }} >
 
                 <div style={{ display: 'flex', flexDirection: 'column', alignSelf: 'start' }} >
                     <h1 >Edward Taylor</h1>
                     <br />
-                    <div >
+                    <div suppressHydrationWarning>
                         0224998841<br />
                         dev@edt.nz<br />
                         www.edt.nz
@@ -110,22 +124,15 @@ export const Main: React.FC = () => {
             <div className="expandingHome" style={{ margin: 'auto' }}>
 
                 {!initialRenderComplete ? null : <Expandable expanded={!showContent}>
-                    <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
-                        <ContentExpander expanded={showExtra} maxSize={64} onClick={() => setShowExtra(!showExtra)} />
-                        <Expandable expanded={!showExtra} horizontal>
-                            <Expandable expanded={!showExtra}>
-                                <div style={{ maxWidth: '50vw', padding: '0 3vw', textAlign: 'left' }}>
-                                    <div>I am a</div>
-                                    <h2 style={{marginTop:0}}>creative technologist</h2>
-                                    <h2 style={{marginTop:0}}>software team lead</h2>
-                                    <h2 style={{marginTop:0}}>projection artist</h2>
-                                    <div>with a</div>
-                                    <h2 style={{marginTop:0}}>Bachelor of Design Innovation</h2>
-                                    <div>living in</div>
-                                    <h2 style={{marginTop:0}}>New Zealand</h2>
-                                </div>
-                            </Expandable>
-                        </Expandable>
+                    <div className={styles.intro}>
+                        <div>I am a</div>
+                        <FitHeading style={{ marginTop: 0 }}>creative technologist</FitHeading>
+                        <FitHeading style={{ marginTop: 0 }}>software team lead</FitHeading>
+                        <FitHeading style={{ marginTop: 0 }}>projection artist</FitHeading>
+                        <div>with a</div>
+                        <FitHeading style={{ marginTop: 0 }}>Bachelor of Design Innovation</FitHeading>
+                        <div>living in</div>
+                        <FitHeading style={{ marginTop: 0 }}>New Zealand</FitHeading>
                     </div>
                 </Expandable>}
             </div>

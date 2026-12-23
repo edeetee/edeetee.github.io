@@ -1,4 +1,5 @@
 import React from "react";
+import { FitHeading } from "@src/lib/fitHeading";
 import styles from "./cvHeading.module.css";
 
 /**
@@ -206,10 +207,12 @@ const AccessFlair = () => (
 
 export const CvHeading: React.FC<{ title: string; sub: string; motif: Motif }> = ({ title, sub, motif }) => (
     <div className={styles.header}>
-        <h2 className={styles.title}>
-            {title}
-            <span className={styles.sub}>{sub}</span>
-        </h2>
+        <div className={styles.titleWrap}>
+            <FitHeading className={styles.title}>
+                {title}
+                <span className={styles.sub}>{sub}</span>
+            </FitHeading>
+        </div>
         <div className={styles.flair} aria-hidden="true">
             <svg viewBox="0 0 400 44" preserveAspectRatio="xMaxYMid meet" aria-hidden="true" focusable="false">
                 {motif === "starboard" ? <StarboardFlair /> : <AccessFlair />}

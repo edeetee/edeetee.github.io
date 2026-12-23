@@ -1,4 +1,4 @@
-import React, { CSSProperties, useEffect, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import REGL, { Regl } from "regl";
 import { constrain } from "./constrain";
 
@@ -106,8 +106,26 @@ function makeRendererOnCanvas(
     function applySize() {
         pendingResize = false;
         const scale = RESOLUTION_LEVELS[level];
-        const width = Math.max(1, Math.round(window.innerWidth * scale));
-        const height = Math.max(1, Math.round(window.innerHeight * scale));
+        // measure the canvas itself so it matches its CSS size
+        const cssWidth = canvas.clientWidth || window.innerWidth;
+        const cssHeight = canvas.clientHeight || window.innerHeight;
+
+        // On phones the canvas box deliberately overhangs 100dvh (so Safari paints
+        // it behind the floating controls). Keep the WebGL buffer at the 100lvh
+        // aspect instead, and let CSS stretch the rendered pixels into the extra
+        // height — a taller WebGL buffer glitches on Safari.
+        let renderHeight = cssHeight;
+        if (window.matchMedia("(pointer: coarse)").matches) {
+            const probe = document.createElement("div");
+            probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:100lvh;visibility:hidden;pointer-events:none;";
+            document.body.appendChild(probe);
+            const lvh = probe.getBoundingClientRect().height;
+            probe.remove();
+            if (lvh > 0) renderHeight = Math.min(cssHeight, lvh);
+        }
+
+        const width = Math.max(1, Math.round(cssWidth * scale));
+        const height = Math.max(1, Math.round(renderHeight * scale));
         if (canvas.width !== width || canvas.height !== height) {
             canvas.width = width;
             canvas.height = height;
@@ -256,7 +274,7 @@ function makeRendererOnCanvas(
         // that frame
         if (!revealed) {
             revealed = true;
-            canvas.style.setProperty("display", "block");
+            canvas.style.setProperty("visibility", "visible");
         }
     });
 
@@ -292,14 +310,6 @@ export const CanvasRenderer = ({ buildRenderer, ...props }: CanvasRendererProps)
         }
     }, [buildRenderer]);
 
-    const posStyle: CSSProperties = {
-        position: "fixed",
-        width: "100%",
-        height: "calc(100% + 32px)",
-        marginTop: -16,
-        zIndex: -1,
-    };
-
     return (
         <>
             <canvas
@@ -307,10 +317,9 @@ export const CanvasRenderer = ({ buildRenderer, ...props }: CanvasRendererProps)
                 className="bg"
                 style={{
                     imageRendering: "pixelated",
-                    ...posStyle,
                     ...style,
-                    display: "none",
-                    backgroundColor: 'black'
+                    display: "block",
+                    visibility: "hidden",
                 }}
                 {...otherProps}
             >
