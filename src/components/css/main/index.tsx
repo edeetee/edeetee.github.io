@@ -126,13 +126,13 @@ export const Main: React.FC = () => {
                 {!initialRenderComplete ? null : <Expandable expanded={!showContent}>
                     <div className={styles.intro}>
                         <div>I am a</div>
-                        <FitHeading style={{ marginTop: 0 }}>lead software engineer</FitHeading>
-                        <FitHeading style={{ marginTop: 0 }}>creative technologist</FitHeading>
-                        <FitHeading style={{ marginTop: 0 }}>dad of two</FitHeading>
+                        <FitHeading style={{ marginTop: 0, marginBottom: 4 }}>lead software engineer</FitHeading>
+                        <FitHeading style={{ marginTop: 0, marginBottom: 4 }}>creative technologist</FitHeading>
+                        <FitHeading style={{ marginTop: 0, marginBottom: 4 }}>dad of two</FitHeading>
                         <div>with a</div>
-                        <FitHeading style={{ marginTop: 0 }}>Bachelor of Design Innovation</FitHeading>
+                        <FitHeading style={{ marginTop: 0, marginBottom: 4 }}>Bachelor of Design Innovation</FitHeading>
                         <div>living in</div>
-                        <FitHeading style={{ marginTop: 0 }}>New Zealand</FitHeading>
+                        <FitHeading style={{ marginTop: 0, marginBottom: 4 }}>New Zealand</FitHeading>
                     </div>
                 </Expandable>}
             </div>
