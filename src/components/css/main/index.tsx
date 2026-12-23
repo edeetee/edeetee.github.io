@@ -126,8 +126,8 @@ export const Main: React.FC = () => {
                 {!initialRenderComplete ? null : <Expandable expanded={!showContent}>
                     <div className={styles.intro}>
                         <div>I am a</div>
-                        <FitHeading style={{ marginTop: 0, marginBottom: 4 }}>lead software engineer</FitHeading>
-                        <FitHeading style={{ marginTop: 0, marginBottom: 4 }}>creative technologist</FitHeading>
+                        <FitHeading style={{ marginTop: 0, marginBottom: 10 }}>lead software engineer</FitHeading>
+                        <FitHeading style={{ marginTop: 0, marginBottom: 10 }}>creative technologist</FitHeading>
                         <FitHeading style={{ marginTop: 0 }}>dad of two</FitHeading>
                         <div>with a</div>
                         <FitHeading style={{ marginTop: 0 }}>Bachelor of Design Innovation</FitHeading>
