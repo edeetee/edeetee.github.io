@@ -100,6 +100,8 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
                 opacity: 1 - hide_progress.current,
                 pointerEvents: hidden ? "none" : "auto",
                 overflow: 'clip',
+                borderBottomLeftRadius: 24,
+                borderBottomRightRadius: 24,
                 width: 200,
             }}>
 
