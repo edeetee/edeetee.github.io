@@ -128,7 +128,7 @@ export const Main: React.FC = () => {
                         <div>I am a</div>
                         <FitHeading style={{ marginTop: 0 }}>lead software engineer</FitHeading>
                         <FitHeading style={{ marginTop: 0 }}>creative technologist</FitHeading>
-                        <FitHeading style={{ marginTop: 0 }}>dad</FitHeading>
+                        <FitHeading style={{ marginTop: 0 }}>dad of two</FitHeading>
                         <div>with a</div>
                         <FitHeading style={{ marginTop: 0 }}>Bachelor of Design Innovation</FitHeading>
                         <div>living in</div>
