@@ -3,7 +3,7 @@ import me from "@public/images/profile-transparent.png"
 import { useEffect, useRef } from "react";
 import { mdiPower } from "@mdi/js";
 
-const offset_rotation = 45;
+const offset_rotation = 20;
 const hide_distance = 100;
 
 interface AnimatedMeProps {
@@ -91,8 +91,8 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
                 cursor: "pointer",
                 // width: "20vw",
                 // margin: 64,
-                right: 12,
-                bottom: 52,
+                right: -16,
+                bottom: -16,
                 //  top: -32,
                 // bottom: -150,
                 transformOrigin: "50% 50%",
