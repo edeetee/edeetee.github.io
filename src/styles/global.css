@@ -34,7 +34,7 @@ html {
 /* Content-page darkness is now produced inside the fluid shader from the DOM
    text boxes (see src/lib/textMask.ts), with a light full-canvas assist. */
 .stage:has([data-page-open="true"]) .bg {
-    filter: brightness(0.9);
+    filter: brightness(0.8);
 }
 
 .headshot {
