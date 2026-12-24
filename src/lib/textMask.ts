@@ -6,7 +6,7 @@
 
 const MASK_WIDTH = 192;
 const PADDING = 0; // CSS px of extra darkness around each line box
-const CORNER_RADIUS = 10; // CSS px
+const CORNER_RADIUS = 30; // CSS px
 
 function roundedRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
     const radius = Math.min(r, w / 2, h / 2);
