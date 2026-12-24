@@ -33,6 +33,9 @@ export type FrameInfo = {
     time: number;
     viewportWidth: number;
     viewportHeight: number;
+    /** CSS pixel size (can differ from the resolution-scaled drawing buffer) */
+    cssWidth: number;
+    cssHeight: number;
 };
 
 export type BuildRenderer = (regl: Regl) => {
@@ -250,7 +253,13 @@ function makeRendererOnCanvas(
 
     // the renderer only needs the size and the clock, and both are read after any
     // pending resize has been applied
-    const frameInfo: FrameInfo = { time: 0, viewportWidth: canvas.width, viewportHeight: canvas.height };
+    const frameInfo: FrameInfo = {
+        time: 0,
+        viewportWidth: canvas.width,
+        viewportHeight: canvas.height,
+        cssWidth: canvas.clientWidth || window.innerWidth,
+        cssHeight: canvas.clientHeight || window.innerHeight,
+    };
 
     frameCallback = (ctx) => {
         const now = performance.now();
@@ -294,6 +303,8 @@ function makeRendererOnCanvas(
         frameInfo.time = ctx.time;
         frameInfo.viewportWidth = canvas.width;
         frameInfo.viewportHeight = canvas.height;
+        frameInfo.cssWidth = canvas.clientWidth || window.innerWidth;
+        frameInfo.cssHeight = canvas.clientHeight || window.innerHeight;
 
         if (renderer.onMove) renderer.onMove(pointerX, pointerY);
         renderer.onFrame(frameInfo);
