@@ -6,11 +6,11 @@ import { createPortal } from "react-dom";
 const offset_rotation = 20;
 const hide_distance = 100;
 const CLICK_AMPLITUDE_DEG = 10;
-const CLICK_PERIOD_MS = 5000 / 6;
+const CLICK_PERIOD_MS = 5000 / 12;
 const CLICK_FREQ = (Math.PI * 2) / CLICK_PERIOD_MS;
 const HOVER_FREQ = 0.003;
 /** gentle upward swim speed in CSS px per second when clicked */
-const SWIM_SPEED = 360;
+const SWIM_SPEED = 720;
 
 interface AnimatedMeProps {
     /** Slide the little guy off screen (used while a page is open) */
