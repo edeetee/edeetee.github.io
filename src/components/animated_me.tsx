@@ -1,6 +1,7 @@
 import { BareImage } from "src/lib/StaticImage";
 import me from "@public/images/profile-transparent.png"
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { mdiPower } from "@mdi/js";
 
 const offset_rotation = 20;
@@ -13,6 +14,7 @@ interface AnimatedMeProps {
 
 export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
     const imageRef = useRef<HTMLDivElement>(null)
+    const [mounted, setMounted] = useState(false);
 
     // animation state lives in refs so the single rAF loop always reads current values
     const hiddenRef = useRef(hidden);
@@ -68,6 +70,10 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
     }
 
     useEffect(() => {
+        setMounted(true);
+    }, [])
+
+    useEffect(() => {
         hiddenRef.current = hidden;
     }, [hidden])
 
@@ -80,7 +86,7 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
         }
     }, [])
 
-    return (
+    const headshot = (
         <div
             ref={imageRef}
             onClick={onClick}
@@ -99,6 +105,7 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
                 transform: calc_transform(),
                 opacity: 1 - hide_progress.current,
                 pointerEvents: hidden ? "none" : "auto",
+                zIndex: 10,
                 overflow: 'hidden',
                 borderRadius: '0 0 64px 64px',
                 clipPath: 'inset(0 0 0 0 round 0 0 64px 64px)',
@@ -108,4 +115,9 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
             <BareImage src={me} />
         </div>
     )
+
+    // Portal out of the scrollable app shell: its overflow was clipping the
+    // headshot at the viewport/app-shell edge while sliding in and out.
+    if (!mounted) return null;
+    return createPortal(headshot, document.body);
 }
