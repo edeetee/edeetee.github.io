@@ -71,7 +71,7 @@ void main () {
     float textMaskValue = texture2D(textMask, vec2(uv.x, 1.0 - uv.y)).r;
     // Break the mask up with drifting noise so occasional fluid features leak
     // through the darkened text area instead of it being uniformly masked.
-    float leakNoise = snoise3(vec3(aspectUv * 22.0, t * 0.35)) * 0.5 + 0.5;
+    float leakNoise = snoise3(vec3(aspectUv * 60.0, t * 0.5)) * 0.5 + 0.5;
     float leak = smoothstep(0.52, 0.78, leakNoise);
     float textMaskAmount = clamp(textMaskValue * maskStrength * (1.0 - leak), 0.0, 1.0);
     outUv = mix(outUv, uv, textMaskAmount);
