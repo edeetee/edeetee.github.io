@@ -24,6 +24,12 @@ vec2 snoise32(vec3 pos){
     return vec2(snoise3(pos), snoise3(pos+vec3(99.40139)));
 }
 
+float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
 void main () {
     vec2 mouseDist = (uv-mousePos)*aspect;
     float mouseLength = length(mouseDist)*1.0;
@@ -69,10 +75,13 @@ void main () {
     // zero displacement means zero output brightness there, while the fluid
     // outside the mask keeps moving normally.
     float textMaskValue = texture2D(textMask, vec2(uv.x, 1.0 - uv.y)).r;
-    // Break the mask up with drifting noise so occasional fluid features leak
-    // through the darkened text area instead of it being uniformly masked.
-    float leakNoise = snoise3(vec3(aspectUv * 60.0, t * 0.5)) * 0.5 + 0.5;
-    float leak = smoothstep(0.52, 0.78, leakNoise);
+    // Break the mask up with animated random speckle so occasional fluid
+    // features leak through the darkened text area instead of it being
+    // uniformly masked.
+    vec2 noiseCell = floor(uv * res / 3.0);
+    float noiseFrame = floor(t * 4.0);
+    float leakNoise = hash21(noiseCell + vec2(noiseFrame * 17.0, noiseFrame * 31.0));
+    float leak = smoothstep(0.75, 0.82, leakNoise);
     float textMaskAmount = clamp(textMaskValue * maskStrength * (1.0 - leak), 0.0, 1.0);
     outUv = mix(outUv, uv, textMaskAmount);
 
