@@ -177,7 +177,36 @@ export const Video = ({
             setNativeFullscreen(document.fullscreenElement === containerRef.current);
         };
         document.addEventListener('fullscreenchange', onFullscreenChange);
-        const onWebkitEndFullscreen = () => setNativeFullscreen(false);
+        const onWebkitEndFullscreen = () => {
+            setNativeFullscreen(false);
+            // iOS can leave the inline element reporting paused=false while its
+            // frames are frozen after native fullscreen. Pause + play re-seats
+            // playback so the next tap isn't wasted toggling a phantom state.
+            if (video.paused) {
+                setIsPlaying(false);
+                return;
+            }
+            video.pause();
+            const playPromise = video.play();
+            if (playPromise) {
+                playPromise
+                    .then(() => setIsPlaying(!video.paused))
+                    .catch(() => {
+                        video.muted = true;
+                        setShowMutedIcon(true);
+                        const retry = video.play();
+                        if (retry) {
+                            retry
+                                .then(() => setIsPlaying(!video.paused))
+                                .catch(() => setIsPlaying(false));
+                        } else {
+                            setIsPlaying(false);
+                        }
+                    });
+            } else {
+                setIsPlaying(!video.paused);
+            }
+        };
         video.addEventListener('webkitendfullscreen', onWebkitEndFullscreen);
 
         if (initialPlaying) {
