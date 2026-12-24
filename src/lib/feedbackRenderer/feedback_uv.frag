@@ -80,9 +80,12 @@ void main () {
     // uniformly masked.
     vec2 noiseCell = floor(uv * res / 3.0);
     float noiseFrame = floor(t * 4.0);
-    float leakNoise = hash21(noiseCell + vec2(noiseFrame * 17.0, noiseFrame * 31.0));
-    float leak = smoothstep(0.15, 0.35, leakNoise);
-    float textMaskAmount = clamp(textMaskValue * maskStrength * (1.0 - leak), 0.0, 1.0);
+    float randomCell = hash21(noiseCell + vec2(noiseFrame * 17.0, noiseFrame * 31.0));
+    // Binary random masking: 50% of cells are masked by default, and
+    // maskStrength increases the probability that a cell gets masked.
+    float maskProbability = clamp(0.5 + maskStrength, 0.0, 1.0);
+    float masked = step(1.0 - maskProbability, randomCell);
+    float textMaskAmount = textMaskValue * masked;
     outUv = mix(outUv, uv, textMaskAmount);
 
     gl_FragColor = vec4(outUv, 0, 1);
