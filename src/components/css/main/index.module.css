@@ -36,20 +36,6 @@
     z-index: 1;
 }
 
-.pageBackdrop {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    background: rgba(0, 0, 0, 0.55);
-    opacity: 0;
-    transition: opacity 0.5s ease;
-    pointer-events: none;
-}
-
-.pageBackdropVisible {
-    opacity: 1;
-}
-
 @media (pointer: coarse) {
     .appRoot {
         position: absolute;
@@ -112,10 +98,6 @@
 }
 
 @media print {
-    .pageBackdrop {
-        display: none;
-    }
-
     .content {
         margin: 0;
         padding: 0;

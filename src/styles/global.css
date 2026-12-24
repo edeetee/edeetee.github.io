@@ -28,6 +28,13 @@ html {
     height: 100vh;
     height: 100lvh;
     z-index: -1;
+    transition: filter 0.5s ease;
+}
+
+/* Dim the whole background (including behind mobile browser controls) while a
+   content page is open. */
+.stage:has([data-page-open="true"]) .bg {
+    filter: brightness(0.45);
 }
 
 /* iOS Safari never paints position:fixed layers under the floating browser

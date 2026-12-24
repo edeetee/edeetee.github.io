@@ -81,11 +81,7 @@ export const Main: React.FC = () => {
     const showContent = selectedPage != null;
 
     return (
-        <div className={styles.appRoot} >
-            <div
-                className={`${styles.pageBackdrop} ${initialRenderComplete && showContent ? styles.pageBackdropVisible : ''}`}
-                aria-hidden="true"
-            />
+        <div className={styles.appRoot} data-page-open={initialRenderComplete && showContent ? "true" : "false"} >
             {/* <About /> */}
             <img
                 src="/images/bg.webp"
