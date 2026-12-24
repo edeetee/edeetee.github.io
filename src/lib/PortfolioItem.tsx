@@ -42,7 +42,7 @@ export const portfolioItems: PortfolioItem[] = [
         tag: PortfolioTag.Visuals,
         date: date(2024, 3),
         images: [
-            <Video src='https://github.com/edeetee/edeetee.github.io/assets/7484745/9f7a605a-6870-499e-8183-94bc4e7f3922' />,
+            <Video src='/videos/as-above-so-below.mp4' />,
             <Image src={require("@public/images/asabovesobelow/1.webp")} />,
             <Image src={require("@public/images/asabovesobelow/2.webp")} />,
             <Image src={require("@public/images/asabovesobelow/3.webp")} />,
