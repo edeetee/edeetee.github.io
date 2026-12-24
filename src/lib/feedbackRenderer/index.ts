@@ -117,7 +117,7 @@ export const FeedbackRenderer: (regl: Regl) => {onFrame: (frame: FrameInfo) => v
       uniforms: {
         texture: (_ctx: DefaultContext, props: FramebufferPass | SamplePass) => props.source,
         textMask: maskTexture,
-        maskStrength: 0.9,
+        maskStrength: 0.5,
       },
 
       framebuffer: (_ctx: DefaultContext, props: FramebufferPass) => props.target,
