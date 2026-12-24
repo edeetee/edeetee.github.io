@@ -39,9 +39,9 @@ export const RenderPortfolioItem: React.FC<{ item: PortfolioItem }> = ({ item })
     const media = item.images?.map((image, i) => <div key={i} style={{ width: '100%', height: '100%', justifySelf: 'end' }} >{image}</div>)
     const mediaCount = media?.length ?? 0;
 
-    // No manual expander: use the roomier layout when the media fits on one
-    // row, otherwise use the compact square grid.
-    const [expanded, setExpanded] = useState(mediaCount > 0 && mediaCount <= 2);
+    // No manual expander: use the roomier layout when the media fits within
+    // two rows, otherwise use the compact square grid.
+    const [expanded, setExpanded] = useState(mediaCount > 0 && mediaCount <= 4);
 
     useEffect(() => {
         if (mediaCount === 0) return;
@@ -54,7 +54,7 @@ export const RenderPortfolioItem: React.FC<{ item: PortfolioItem }> = ({ item })
             const itemOuterWidth = Math.max(128, width * 0.45) + 16; // 16 = left + right margin
             const perRow = Math.max(1, Math.floor(width / itemOuterWidth));
             const rows = Math.ceil(mediaCount / perRow);
-            setExpanded(rows < 2);
+            setExpanded(rows <= 2);
         };
 
         update();
