@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 const offset_rotation = 20;
 const hide_distance = 100;
 const CLICK_AMPLITUDE_DEG = 10;
-const CLICK_PERIOD_MS = 5000;
+const CLICK_PERIOD_MS = 5000 / 3;
 const CLICK_FREQ = (Math.PI * 2) / CLICK_PERIOD_MS;
 const HOVER_FREQ = 0.003;
 /** gentle upward swim speed in CSS px per second when clicked */
