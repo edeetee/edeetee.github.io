@@ -1,4 +1,4 @@
-import { CSSProperties, DetailedHTMLProps, ImgHTMLAttributes, VideoHTMLAttributes, useEffect, useRef, useState } from 'react'
+import { CSSProperties, DetailedHTMLProps, VideoHTMLAttributes, useEffect, useRef, useState } from 'react'
 import { MediaContainer } from './MediaContainer';
 import ReactModal from 'react-modal';
 
@@ -11,6 +11,7 @@ interface VideoProps {
 
 export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoProps & DetailedHTMLProps<VideoHTMLAttributes<HTMLVideoElement>, HTMLVideoElement>) => {
 
+    const containerRef = useRef<HTMLDivElement>(null)
     const videoRef = useRef<HTMLVideoElement>(null)
 
     const unmutable = !muted ?? false;
@@ -22,18 +23,46 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
 
     const isBgVideo = onExitFullscreen == null && fullscreen;
 
-    function setPlaying(isPlaying: boolean) {
-        if (isBgVideo && isPlaying) {
+    function setPlaying(shouldPlay: boolean) {
+        if (isBgVideo && shouldPlay) {
             setPlaying(false)
             return;
         }
-        if (!isPlaying) {
+        const video = videoRef.current;
+
+        if (!shouldPlay) {
             setShowMutedIcon(true)
-            if (videoRef.current != null)
-                videoRef.current.muted = true;
+            if (video != null) {
+                video.muted = true;
+                video.pause();
+            }
+            setIsPlaying(false);
+            return;
         }
-        isPlaying ? videoRef.current?.play() : videoRef.current?.pause()
-        setIsPlaying(isPlaying)
+
+        if (video == null) {
+            setIsPlaying(true);
+            return;
+        }
+
+        const playPromise = video.play();
+        if (playPromise) {
+            playPromise
+                .then(() => setIsPlaying(true))
+                .catch(() => {
+                    // Browsers only allow unmuted autoplay after a gesture; fall
+                    // back to muted playback, which is always allowed.
+                    video.muted = true;
+                    const mutedPromise = video.play();
+                    if (mutedPromise) {
+                        mutedPromise
+                            .then(() => setIsPlaying(true))
+                            .catch(() => setIsPlaying(false));
+                    }
+                });
+        } else {
+            setIsPlaying(true);
+        }
     }
 
     useEffect(() => {
@@ -41,9 +70,33 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
             videoRef.current.volume = 0.5;
     }, []);
 
+    // Autoplay while the video is in view and pause when it scrolls away.
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container) return;
+
+        if (typeof IntersectionObserver === "undefined") {
+            setPlaying(true);
+            return;
+        }
+
+        const observer = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+                if (entry.isIntersecting) {
+                    setPlaying(true);
+                } else {
+                    setPlaying(false);
+                }
+            }
+        }, { threshold: 0.3 });
+
+        observer.observe(container);
+        return () => observer.disconnect();
+    }, []);
+
     return <MediaContainer style={{ ...style }}
     >
-        <div role='button' aria-label='video' style={{ cursor: 'pointer', position: 'relative', display: 'flex', width: '100%', height: '100%' }}
+        <div ref={containerRef} role='button' aria-label='video' style={{ cursor: 'pointer', position: 'relative', display: 'flex', width: '100%', height: '100%' }}
             onMouseOver={
                 (e) => {
                     e.preventDefault()
@@ -100,7 +153,7 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
                 }}>fullscreen</span>
             </div>
 
-            <video muted autoPlay={isPlaying} loop ref={videoRef} src={src} style={{ width: '100%', height: '100%' }} {...props} > </video>
+            <video muted loop playsInline preload="none" ref={videoRef} src={src} style={{ width: '100%', height: '100%' }} {...props} > </video>
 
             {onExitFullscreen == null && <ReactModal isOpen={fullscreen} onRequestClose={() => setFullscreen(false)} style={{
                 overlay: { backgroundColor: 'rgba(0,0,0,0.8)', zIndex: 1000 },

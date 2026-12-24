@@ -2,6 +2,7 @@ import { PortfolioTag, RenderPortfolio } from "src/lib/Portfolio";
 import { portfolioItems } from '@src/lib/PortfolioItem';
 import { Video } from "src/lib/Video";
 import { Youtube } from "src/lib/Youtube";
+import { LazyMount } from "src/lib/LazyMount";
 
 const halfBoxStyle = { margin: "0 auto", border: "none", width: "50%", aspectRatio: "1/1" }
 
@@ -23,7 +24,9 @@ export const Events = () =>
             </p>
         </div>
 
-        <Youtube embedId='utNB2WZQUmw'  />
+        <LazyMount fallback={<div style={{ width: '100%', aspectRatio: '16/9' }} />}>
+            <Youtube embedId='utNB2WZQUmw' />
+        </LazyMount>
 
         {RenderPortfolio(portfolioItems.filter(item => item.tag == PortfolioTag.Visuals))}
     </div>

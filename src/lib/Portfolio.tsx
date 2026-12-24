@@ -4,6 +4,7 @@ import React, { CSSProperties, DetailedHTMLProps, HTMLAttributes, useState } fro
 import { Expandable } from './expandable'
 import { PortfolioItem } from './PortfolioItem'
 import { ContentExpander } from '@components/contentExpander'
+import { LazyMount } from './LazyMount'
 
 export enum PortfolioTag {
     Creative,
@@ -68,7 +69,11 @@ export const RenderPortfolioItem: React.FC<{ item: PortfolioItem }> = ({ item })
 
         <div style={{ display: 'flex', flexDirection: 'column' }}>{item.content}</div>
         <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'start', flexWrap: 'wrap' }}>
-            {media?.map((m, i) => <div key={i} style={{ width: expanded ? '45%' : '30%', minWidth: 128, aspectRatio: expanded ? 'initial' : '1', margin: 8 }}>{m}</div>)}
+            {media?.map((m, i) => <div key={i} style={{ width: expanded ? '45%' : '30%', minWidth: 128, aspectRatio: expanded ? 'initial' : '1', margin: 8 }}>
+                <LazyMount fallback={expanded ? <div style={{ width: '100%', minHeight: 200 }} /> : null}>
+                    {m}
+                </LazyMount>
+            </div>)}
         </div>
     </div>
 }
