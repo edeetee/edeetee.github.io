@@ -45,6 +45,8 @@ export const Video = ({
 
     const [fullscreen, setFullscreen] = useState(false);
     const [nativeFullscreen, setNativeFullscreen] = useState(false);
+    const frozenAfterFullscreenRef = useRef(false);
+    const lastProgressRef = useRef(0);
     const modalOpenRef = useRef(false);
     const modalStartRef = useRef<VideoPlaybackState | null>(null);
     const modalPlaybackRef = useRef<VideoPlaybackState | null>(null);
@@ -160,14 +162,15 @@ export const Video = ({
 
         // Keep the play icon in sync with reality (autoplay can be interrupted
         // by the browser, scrolling, or decode limits).
-        const onPlay = () => { setIsPlaying(true); reportPlaybackState(); };
+        const onProgress = () => { lastProgressRef.current = performance.now(); };
+        const onPlay = () => { onProgress(); setIsPlaying(true); reportPlaybackState(); };
         const onPause = () => { setIsPlaying(false); reportPlaybackState(); };
         const onError = () => {
             wantPlaying.current = false;
             setIsPlaying(false);
             reportPlaybackState();
         };
-        const onTimeUpdate = () => reportPlaybackState();
+        const onTimeUpdate = () => { onProgress(); reportPlaybackState(); };
         video.addEventListener('play', onPlay);
         video.addEventListener('pause', onPause);
         video.addEventListener('error', onError);
@@ -181,7 +184,18 @@ export const Video = ({
             setNativeFullscreen(false);
             // iOS can leave the inline element reporting paused=false while its
             // frames are frozen after native fullscreen. Pause + play re-seats
-            // playback so the next tap isn't wasted toggling a phantom state.
+            // playback; the frozen flag also lets the first tap recover even
+            // if this resume attempt is rejected.
+            frozenAfterFullscreenRef.current = true;
+            const startedAt = video.currentTime;
+            window.setTimeout(() => {
+                const current = videoRef.current;
+                if (!current) return;
+                if (!current.paused && Math.abs(current.currentTime - startedAt) > 0.05) {
+                    frozenAfterFullscreenRef.current = false;
+                }
+            }, 500);
+
             if (video.paused) {
                 setIsPlaying(false);
                 return;
@@ -190,14 +204,20 @@ export const Video = ({
             const playPromise = video.play();
             if (playPromise) {
                 playPromise
-                    .then(() => setIsPlaying(!video.paused))
+                    .then(() => {
+                        setIsPlaying(!video.paused);
+                        lastProgressRef.current = performance.now();
+                    })
                     .catch(() => {
                         video.muted = true;
                         setShowMutedIcon(true);
                         const retry = video.play();
                         if (retry) {
                             retry
-                                .then(() => setIsPlaying(!video.paused))
+                                .then(() => {
+                                    setIsPlaying(!video.paused);
+                                    lastProgressRef.current = performance.now();
+                                })
                                 .catch(() => setIsPlaying(false));
                         } else {
                             setIsPlaying(false);
@@ -207,7 +227,12 @@ export const Video = ({
                 setIsPlaying(!video.paused);
             }
         };
+        const onWebkitBeginFullscreen = () => {
+            frozenAfterFullscreenRef.current = false;
+            setNativeFullscreen(true);
+        };
         video.addEventListener('webkitendfullscreen', onWebkitEndFullscreen);
+        video.addEventListener('webkitbeginfullscreen', onWebkitBeginFullscreen);
 
         if (initialPlaying) {
             if (initialTime !== undefined && initialTime > 0 && video.readyState < 1) {
@@ -232,6 +257,7 @@ export const Video = ({
             video.removeEventListener('timeupdate', onTimeUpdate);
             document.removeEventListener('fullscreenchange', onFullscreenChange);
             video.removeEventListener('webkitendfullscreen', onWebkitEndFullscreen);
+            video.removeEventListener('webkitbeginfullscreen', onWebkitBeginFullscreen);
         }
     }, []);
 
@@ -264,6 +290,24 @@ export const Video = ({
     function onVideoClick(e: React.MouseEvent<HTMLDivElement>) {
         e.preventDefault();
         const video = videoRef.current;
+
+        // iOS can report paused=false after leaving native fullscreen while the
+        // inline element is actually frozen. A stale progress timestamp means
+        // the first tap should restart playback instead of toggling pause.
+        const looksFrozen = !!video && !video.paused && (
+            frozenAfterFullscreenRef.current
+            || performance.now() - lastProgressRef.current > 500
+        );
+        if (video && looksFrozen) {
+            frozenAfterFullscreenRef.current = false;
+            video.pause();
+            if (unmutable && video.muted) {
+                video.muted = false;
+                setShowMutedIcon(false);
+            }
+            setPlaying(true);
+            return;
+        }
 
         if (video && !video.paused) {
             if (unmutable && video.muted) {
