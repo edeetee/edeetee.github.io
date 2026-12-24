@@ -5,6 +5,10 @@ import { createPortal } from "react-dom";
 
 const offset_rotation = 20;
 const hide_distance = 100;
+const CLICK_AMPLITUDE_DEG = 10;
+const CLICK_PERIOD_MS = 5000;
+const CLICK_FREQ = (Math.PI * 2) / CLICK_PERIOD_MS;
+const HOVER_FREQ = 0.003;
 
 interface AnimatedMeProps {
     /** Slide the little guy off screen (used while a page is open) */
@@ -27,20 +31,13 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
     const cur_rotation = useRef(offset_rotation);
     const offset = useRef(0);
 
-    const last_frame = useRef(Date.now());
-
     function calc_transform() {
         const now = Date.now();
-        const speed = (now - last_frame.current) / (1000 / 60);
-
-        const freq = clicked.current ? 0.02 : 0.003;
-        const amp = clicked.current ? 100 : 15;
+        const freq = clicked.current ? CLICK_FREQ : HOVER_FREQ;
+        const amp = clicked.current ? CLICK_AMPLITUDE_DEG : 15;
         const aim_rotation = offset_rotation + (mouse_over.current || clicked.current ? Math.sin(now * freq) * amp : 0);
 
         cur_rotation.current += (aim_rotation - cur_rotation.current) * 0.1;
-
-        if (clicked.current)
-            offset.current -= 20 * speed;
 
         const hide = hide_progress.current;
         const hide_ease = hide;
@@ -69,7 +66,6 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
             imageRef.current.style.opacity = `${1 - hide_progress.current}`;
         }
 
-        last_frame.current = Date.now();
         if (needsAnimation()) {
             frameRef.current = requestAnimationFrame(onFrame);
         } else {
@@ -82,7 +78,6 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
         if (runningRef.current || frameRef.current != null) return;
         if (!needsAnimation()) return;
         runningRef.current = true;
-        last_frame.current = Date.now();
         frameRef.current = requestAnimationFrame(onFrame);
     }
 
