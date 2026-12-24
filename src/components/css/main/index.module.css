@@ -46,6 +46,10 @@
     pointer-events: none;
 }
 
+.pageBackdropVisible {
+    opacity: 1;
+}
+
 @media (pointer: coarse) {
     .appRoot {
         position: absolute;

@@ -82,7 +82,10 @@ export const Main: React.FC = () => {
 
     return (
         <div className={styles.appRoot} >
-            <div className={styles.pageBackdrop} style={{ opacity: showContent ? 1 : 0 }} aria-hidden="true" />
+            <div
+                className={`${styles.pageBackdrop} ${initialRenderComplete && showContent ? styles.pageBackdropVisible : ''}`}
+                aria-hidden="true"
+            />
             {/* <About /> */}
             <img
                 src="/images/bg.webp"
