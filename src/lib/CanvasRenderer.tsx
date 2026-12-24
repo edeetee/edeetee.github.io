@@ -176,19 +176,60 @@ function makeRendererOnCanvas(
 
     let pageVisible = !document.hidden;
     let onScreen = true;
+    let contentOpen = document.querySelector('[data-page-open]')?.getAttribute('data-page-open') === 'true';
+
+    let frameHandle: { cancel: () => void } | null = null;
+    let lastRenderTime = 0;
+    let accumulator = 0;
+    let frameCallback: ((ctx: { time: number }) => void) | null = null;
+
+    function startFrame() {
+        if (frameHandle || !frameCallback) return;
+        if (!pageVisible || !onScreen || contentOpen) return;
+        if (reducedMotion && settledFrames >= SETTLE_FRAMES && !pendingResize) return;
+        frameHandle = regl.frame(frameCallback);
+    }
+
+    function stopFrame() {
+        if (frameHandle) {
+            frameHandle.cancel();
+            frameHandle = null;
+        }
+        lastRenderTime = 0;
+        accumulator = 0;
+    }
 
     const onVisibilityChange = () => {
         pageVisible = !document.hidden;
+        if (pageVisible) startFrame();
+        else stopFrame();
     };
     const onReducedMotionChange = () => {
         reducedMotion = reducedMotionQuery.matches;
         settledFrames = 0;
+        startFrame();
     };
 
     const intersectionObserver = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries) => {
-        for (const entry of entries) onScreen = entry.isIntersecting;
+        for (const entry of entries) {
+            onScreen = entry.isIntersecting;
+        }
+        if (onScreen) startFrame();
+        else stopFrame();
     });
     intersectionObserver?.observe(canvas);
+
+    const appRoot = document.querySelector<HTMLElement>('[data-page-open]');
+    const pageOpenObserver = appRoot && typeof MutationObserver !== 'undefined'
+        ? new MutationObserver(() => {
+            const next = appRoot.getAttribute('data-page-open') === 'true';
+            if (next === contentOpen) return;
+            contentOpen = next;
+            if (contentOpen) stopFrame();
+            else startFrame();
+        })
+        : null;
+    pageOpenObserver?.observe(appRoot as HTMLElement, { attributes: true, attributeFilter: ['data-page-open'] });
 
     // older Safari only has the deprecated addListener/removeListener pair
     const listenReducedMotion = (fn: () => void) => {
@@ -203,7 +244,10 @@ function makeRendererOnCanvas(
     // No debounce: while dragging, a deferred resize leaves the canvas at its old
     // bitmap size and the browser stretches it, which is the visible "half resized"
     // look. It is applied on the next frame instead (see pendingResize).
-    const onResize = () => requestSize();
+    const onResize = () => {
+        requestSize();
+        startFrame();
+    };
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerdown", press, { passive: true });
@@ -215,19 +259,17 @@ function makeRendererOnCanvas(
 
     applySize();
 
-    let lastRenderTime = 0;
-    let accumulator = 0;
     let revealed = false;
 
     // the renderer only needs the size and the clock, and both are read after any
     // pending resize has been applied
     const frameInfo: FrameInfo = { time: 0, viewportWidth: canvas.width, viewportHeight: canvas.height };
 
-    const frame = regl.frame((ctx) => {
+    frameCallback = (ctx) => {
         const now = performance.now();
         const dt = lastRenderTime === 0 ? FRAME_INTERVAL : now - lastRenderTime;
 
-        if (!pageVisible || !onScreen) {
+        if (!pageVisible || !onScreen || contentOpen) {
             // don't accumulate the time we spent paused
             lastRenderTime = 0;
             accumulator = 0;
@@ -276,10 +318,13 @@ function makeRendererOnCanvas(
             revealed = true;
             canvas.style.setProperty("visibility", "visible");
         }
-    });
+    };
+
+    startFrame();
 
     return () => {
-        frame.cancel();
+        stopFrame();
+        pageOpenObserver?.disconnect();
         intersectionObserver?.disconnect();
         window.removeEventListener("pointermove", onPointerMove);
         window.removeEventListener("pointerdown", press);

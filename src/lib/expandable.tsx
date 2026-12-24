@@ -5,13 +5,19 @@ export const Expandable = ({ expanded, children, horizontal = false }: { expande
 
     return <div style={{
         display: 'grid',
+        // Layout snaps once instead of animating the full (very tall) content
+        // subtree through grid-template-rows every frame.
         gridTemplateRows: horizontal ? 'initial' : t,
         gridTemplateColumns: !horizontal ? 'initial' : t,
-        // only the grid tracks animate; this used to come from a global `* { transition: all }`
-        transition: 'grid-template-rows .5s, grid-template-columns .5s',
     }}>
-        <div style={{ overflow: 'hidden', }}>
-            <div>{children}</div>
+        <div style={{ overflow: 'hidden', minHeight: 0 }}>
+            <div style={{
+                opacity: expanded ? 1 : 0,
+                transform: expanded ? 'translateY(0px)' : 'translateY(12px)',
+                transition: 'opacity .35s ease, transform .35s ease',
+                visibility: expanded ? 'visible' : 'hidden',
+                pointerEvents: expanded ? 'auto' : 'none',
+            }}>{children}</div>
         </div>
     </div>
 }

@@ -2,7 +2,6 @@ import { BareImage } from "src/lib/StaticImage";
 import me from "@public/images/profile-transparent.png"
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { mdiPower } from "@mdi/js";
 
 const offset_rotation = 20;
 const hide_distance = 100;
@@ -20,6 +19,7 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
     const hiddenRef = useRef(hidden);
     const hide_progress = useRef(0);
     const frameRef = useRef<number | null>(null);
+    const runningRef = useRef(false);
 
     const mouse_over = useRef(false);
     const clicked = useRef(false);
@@ -30,11 +30,12 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
     const last_frame = useRef(Date.now());
 
     function calc_transform() {
-        const speed = (Date.now() - last_frame.current) / (1000 / 60);
+        const now = Date.now();
+        const speed = (now - last_frame.current) / (1000 / 60);
 
         const freq = clicked.current ? 0.02 : 0.003;
         const amp = clicked.current ? 100 : 15;
-        const aim_rotation = offset_rotation + (mouse_over.current || clicked.current ? Math.sin(Date.now() * freq) * amp : 0);
+        const aim_rotation = offset_rotation + (mouse_over.current || clicked.current ? Math.sin(now * freq) * amp : 0);
 
         cur_rotation.current += (aim_rotation - cur_rotation.current) * 0.1;
 
@@ -47,13 +48,21 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
         return `translate(${offset.current / 2 - hide_ease * -hide_distance/2}px, ${offset.current + 48 + hide_ease * hide_distance}px) rotate(${cur_rotation.current - 45}deg)`;
     }
 
+    function needsAnimation() {
+        const aim = hiddenRef.current ? 1 : 0;
+        if (Math.abs(aim - hide_progress.current) > 0.001) return true;
+        // once fully hidden there is nothing left to animate
+        if (hiddenRef.current) return false;
+        if (clicked.current || mouse_over.current) return true;
+        return Math.abs(cur_rotation.current - offset_rotation) > 0.1;
+    }
+
     function onFrame() {
-        // ease towards the hidden state so he slides away instead of popping out
         const aim_hidden = hiddenRef.current ? 1 : 0;
         hide_progress.current += (aim_hidden - hide_progress.current) * 0.05;
-
-        // if (Math.abs(aim_hidden - hide_progress.current) < 0.001)
-        //     hide_progress.current = aim_hidden;
+        if (Math.abs(aim_hidden - hide_progress.current) < 0.0005) {
+            hide_progress.current = aim_hidden;
+        }
 
         if (imageRef.current) {
             imageRef.current.style.transform = calc_transform();
@@ -61,11 +70,25 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
         }
 
         last_frame.current = Date.now();
-        frameRef.current = requestAnimationFrame(onFrame)
+        if (needsAnimation()) {
+            frameRef.current = requestAnimationFrame(onFrame);
+        } else {
+            frameRef.current = null;
+            runningRef.current = false;
+        }
+    }
+
+    function ensureRunning() {
+        if (runningRef.current || frameRef.current != null) return;
+        if (!needsAnimation()) return;
+        runningRef.current = true;
+        last_frame.current = Date.now();
+        frameRef.current = requestAnimationFrame(onFrame);
     }
 
     function onClick() {
         clicked.current = true;
+        ensureRunning();
         return false
     }
 
@@ -75,14 +98,15 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
 
     useEffect(() => {
         hiddenRef.current = hidden;
-    }, [hidden])
+        ensureRunning();
+    }, [hidden, mounted])
 
     useEffect(() => {
-        frameRef.current = requestAnimationFrame(onFrame)
-
         return () => {
             if (frameRef.current != null)
-                cancelAnimationFrame(frameRef.current)
+                cancelAnimationFrame(frameRef.current);
+            frameRef.current = null;
+            runningRef.current = false;
         }
     }, [])
 
@@ -91,8 +115,8 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
             ref={imageRef}
             className="headshot"
             onClick={onClick}
-            onMouseEnter={() => mouse_over.current = true}
-            onMouseLeave={() => mouse_over.current = false}
+            onMouseEnter={() => { mouse_over.current = true; ensureRunning(); }}
+            onMouseLeave={() => { mouse_over.current = false; ensureRunning(); }}
             style={{
                 cursor: "pointer",
                 transformOrigin: "50% 50%",
