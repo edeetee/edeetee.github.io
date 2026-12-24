@@ -1,5 +1,6 @@
-import { DefaultContext, Framebuffer2D, Regl } from "regl";
+import { DefaultContext, Framebuffer2D, Regl, Texture2D } from "regl";
 import type { FrameInfo } from "../CanvasRenderer";
+import { getTextMaskCanvas, getTextMaskVersion } from "../textMask";
 
 import feedbackUvFrag from "./feedback_uv.frag"
 import outputFrag from "./output.frag"
@@ -100,11 +101,23 @@ export const FeedbackRenderer: (regl: Regl) => {onFrame: (frame: FrameInfo) => v
     // The passes take their framebuffers as props, so swapping in a new pair on a
     // resize doesn't recompile any shaders. They are always drawn inside
     // `fullscreenQuad`, which supplies the vertex stage and the shared uniforms.
-    const processFeedback = regl<{ texture: Framebuffer2D }, Record<string, never>, FramebufferPass>({
+    const maskTexture = regl.texture({
+      width: 1,
+      height: 1,
+      data: new Uint8Array([0, 0, 0, 255]),
+      mag: "linear",
+      min: "linear",
+      wrap: "clamp",
+    });
+    let maskVersion = -1;
+
+    const processFeedback = regl<{ texture: Framebuffer2D, textMask: Texture2D, maskStrength: number }, Record<string, never>, FramebufferPass>({
       frag: feedbackUvFrag,
 
       uniforms: {
         texture: (_ctx: DefaultContext, props: FramebufferPass | SamplePass) => props.source,
+        textMask: maskTexture,
+        maskStrength: 1.0,
       },
 
       framebuffer: (_ctx: DefaultContext, props: FramebufferPass) => props.target,
@@ -207,6 +220,22 @@ export const FeedbackRenderer: (regl: Regl) => {onFrame: (frame: FrameInfo) => v
         // resize on any change of viewport size, in either direction
         if (sizeX !== viewportWidth || sizeY !== viewportHeight) {
           resize(viewportWidth, viewportHeight);
+        }
+
+        const version = getTextMaskVersion();
+        if (version !== maskVersion) {
+          const mask = getTextMaskCanvas();
+          if (mask) {
+            maskTexture({
+              width: mask.width,
+              height: mask.height,
+              data: mask,
+              mag: "linear",
+              min: "linear",
+              wrap: "clamp",
+            });
+          }
+          maskVersion = version;
         }
 
         fullscreenQuad(() => {

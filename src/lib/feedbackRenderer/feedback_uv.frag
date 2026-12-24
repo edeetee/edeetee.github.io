@@ -15,6 +15,8 @@ uniform bool pressed;
 uniform float speed;
 uniform vec2 res;
 uniform float hyperdrive;
+uniform sampler2D textMask;
+uniform float maskStrength;
 
 #define PI 3.1415926538
 
@@ -61,6 +63,13 @@ void main () {
 
     //alpha starts at 0
     outUv = mix(uv, outUv, (1.0-0.03*speed)*textureColor.a);
+
+    // Text mask is drawn top-down in screen space, so flip v to match the
+    // WebGL uv (which has y up). Pull the fluid back to rest under text:
+    // zero displacement means zero output brightness there, while the fluid
+    // outside the mask keeps moving normally.
+    float textMaskValue = texture2D(textMask, vec2(uv.x, 1.0 - uv.y)).r;
+    outUv = mix(outUv, uv, clamp(textMaskValue * maskStrength, 0.0, 1.0));
 
     gl_FragColor = vec4(outUv, 0, 1);
 }

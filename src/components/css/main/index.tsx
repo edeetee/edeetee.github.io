@@ -14,6 +14,7 @@ import { History } from "@components/history";
 import { AnimatedMe } from "@components/animated_me";
 import { Expandable } from "@src/lib/expandable";
 import { FitHeading } from "@src/lib/fitHeading";
+import { TextMaskUpdater } from "@components/TextMaskUpdater";
 import { usePathname } from 'next/navigation'
 
 interface PageInfo {
@@ -151,6 +152,7 @@ export const Main: React.FC = () => {
                 <Links className={styles.padding} style={{ userSelect: 'none' }} />
                 <AnimatedMe hidden={showContent} />
             </div>
+            <TextMaskUpdater trigger={`${initialRenderComplete}-${selectedPage?.url ?? "home"}`} />
         </div >
     );
 };

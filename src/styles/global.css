@@ -31,11 +31,8 @@ html {
     transition: filter 0.5s ease;
 }
 
-/* Dim the whole background (including behind mobile browser controls) while a
-   content page is open. */
-.stage:has([data-page-open="true"]) .bg {
-    filter: brightness(0.725);
-}
+/* Content-page darkness is now produced inside the fluid shader from the DOM
+   text boxes (see src/lib/textMask.ts) instead of a full-canvas dimming filter. */
 
 .headshot {
     position: fixed;
