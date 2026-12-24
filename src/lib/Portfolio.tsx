@@ -1,9 +1,8 @@
 
 import { Separator } from './separator'
-import React, { CSSProperties, DetailedHTMLProps, HTMLAttributes, useState } from 'react'
+import React, { CSSProperties, DetailedHTMLProps, HTMLAttributes, useEffect, useRef, useState } from 'react'
 import { Expandable } from './expandable'
 import { PortfolioItem } from './PortfolioItem'
-import { ContentExpander } from '@components/contentExpander'
 import { LazyMount } from './LazyMount'
 
 export enum PortfolioTag {
@@ -35,16 +34,42 @@ const titleStyle: CSSProperties = {
 };
 
 export const RenderPortfolioItem: React.FC<{ item: PortfolioItem }> = ({ item }) => {
-    const [expanded, setExpanded] = useState(false);
+    const mediaRowRef = useRef<HTMLDivElement>(null);
 
     const media = item.images?.map((image, i) => <div key={i} style={{ width: '100%', height: '100%', justifySelf: 'end' }} >{image}</div>)
+    const mediaCount = media?.length ?? 0;
+
+    // No manual expander: use the roomier layout when the media fits on one
+    // row, otherwise use the compact square grid.
+    const [expanded, setExpanded] = useState(mediaCount > 0 && mediaCount <= 2);
+
+    useEffect(() => {
+        if (mediaCount === 0) return;
+        const row = mediaRowRef.current;
+        if (!row) return;
+
+        const update = () => {
+            const width = row.clientWidth;
+            if (!width) return;
+            const itemOuterWidth = Math.max(128, width * 0.45) + 16; // 16 = left + right margin
+            const perRow = Math.max(1, Math.floor(width / itemOuterWidth));
+            const rows = Math.ceil(mediaCount / perRow);
+            setExpanded(rows < 2);
+        };
+
+        update();
+        if (typeof ResizeObserver === 'undefined') {
+            window.addEventListener('resize', update);
+            return () => window.removeEventListener('resize', update);
+        }
+        const observer = new ResizeObserver(update);
+        observer.observe(row);
+        return () => observer.disconnect();
+    }, [mediaCount]);
 
     const yearStr = item.date.getFullYear().toString().substring(2);
 
-    const hasMedia = media?.length ?? 0 > 0;
-
     const header = <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
-        {hasMedia && <><ContentExpander maxSize={30} expanded={!expanded} /><div style={{ width: 8 }}></div></>}
         <h1 style={titleStyle}>
             {item.title}
             <div style={{
@@ -63,12 +88,10 @@ export const RenderPortfolioItem: React.FC<{ item: PortfolioItem }> = ({ item })
     </div>;
 
     return <div style={{ position: 'relative', marginTop: '8vh' }}>
-        {hasMedia ? <a onClick={() => setExpanded(!expanded)} style={{ cursor: 'pointer' }}>
-            {header}
-        </a> : header}
+        {header}
 
         <div style={{ display: 'flex', flexDirection: 'column' }}>{item.content}</div>
-        <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'start', flexWrap: 'wrap' }}>
+        <div ref={mediaRowRef} style={{ display: 'flex', flexDirection: 'row', alignItems: 'start', flexWrap: 'wrap' }}>
             {media?.map((m, i) => <div key={i} style={{ width: expanded ? '45%' : '30%', minWidth: 128, aspectRatio: expanded ? 'initial' : '1', margin: 8 }}>
                 <LazyMount fallback={expanded ? <div style={{ width: '100%', minHeight: 200 }} /> : null}>
                     {m}
