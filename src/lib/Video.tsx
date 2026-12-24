@@ -2,14 +2,37 @@ import { CSSProperties, DetailedHTMLProps, VideoHTMLAttributes, useEffect, useRe
 import { MediaContainer } from './MediaContainer';
 import ReactModal from 'react-modal';
 
+export interface VideoPlaybackState {
+    currentTime: number;
+    muted: boolean;
+    playing: boolean;
+}
+
 interface VideoProps {
     style?: CSSProperties,
     src: string,
     muted?: boolean,
-    onExitFullscreen?: () => void
+    onExitFullscreen?: () => void,
+    /** used when opening the fullscreen copy so it continues the same playback */
+    initialTime?: number,
+    initialMuted?: boolean,
+    initialPlaying?: boolean,
+    autoPlayInView?: boolean,
+    onPlaybackStateChange?: (state: VideoPlaybackState) => void,
 }
 
-export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoProps & DetailedHTMLProps<VideoHTMLAttributes<HTMLVideoElement>, HTMLVideoElement>) => {
+export const Video = ({
+    style,
+    src,
+    muted,
+    onExitFullscreen,
+    initialTime,
+    initialMuted,
+    initialPlaying,
+    autoPlayInView = true,
+    onPlaybackStateChange,
+    ...props
+}: VideoProps & DetailedHTMLProps<VideoHTMLAttributes<HTMLVideoElement>, HTMLVideoElement>) => {
 
     const containerRef = useRef<HTMLDivElement>(null)
     const videoRef = useRef<HTMLVideoElement>(null)
@@ -17,21 +40,37 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
 
     const unmutable = !muted ?? false;
 
-    const [showMutedIcon, setShowMutedIcon] = useState(unmutable);
+    const [showMutedIcon, setShowMutedIcon] = useState(initialMuted !== undefined ? initialMuted : unmutable);
     const [isPlaying, setIsPlaying] = useState(false);
 
-    const [fullscreen, setFullscreen] = useState(onExitFullscreen != undefined);
+    const [fullscreen, setFullscreen] = useState(false);
+    const modalOpenRef = useRef(false);
+    const modalStartRef = useRef<VideoPlaybackState | null>(null);
+    const modalPlaybackRef = useRef<VideoPlaybackState | null>(null);
 
-    const isBgVideo = onExitFullscreen == null && fullscreen;
+    function reportPlaybackState() {
+        const video = videoRef.current;
+        if (!video) return;
+        onPlaybackStateChange?.({
+            currentTime: video.currentTime,
+            muted: video.muted,
+            playing: !video.paused,
+        });
+    }
 
     function setPlaying(shouldPlay: boolean) {
-        if (isBgVideo && shouldPlay) {
-            setPlaying(false)
+        const video = videoRef.current;
+
+        // While the fullscreen modal is open, keep the underlying inline
+        // player paused even if its IntersectionObserver fires.
+        if (onExitFullscreen == null && modalOpenRef.current && shouldPlay) {
+            wantPlaying.current = false;
+            if (video != null) video.pause();
+            setIsPlaying(false);
             return;
         }
 
         wantPlaying.current = shouldPlay;
-        const video = videoRef.current;
 
         if (!shouldPlay) {
             setShowMutedIcon(true)
@@ -99,26 +138,68 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
         if (video == null) return;
         video.volume = 0.5;
 
+        if (initialMuted !== undefined) {
+            video.muted = initialMuted;
+            setShowMutedIcon(initialMuted);
+        }
+
+        if (initialTime !== undefined && initialTime > 0) {
+            const seek = () => {
+                try {
+                    video.currentTime = initialTime;
+                } catch {
+                    // metadata may not be ready yet; the loadedmetadata listener retries
+                }
+            };
+            seek();
+            if (video.readyState < 1) {
+                video.addEventListener('loadedmetadata', seek, { once: true });
+            }
+        }
+
         // Keep the play icon in sync with reality (autoplay can be interrupted
         // by the browser, scrolling, or decode limits).
-        const onPlay = () => setIsPlaying(true);
-        const onPause = () => setIsPlaying(false);
+        const onPlay = () => { setIsPlaying(true); reportPlaybackState(); };
+        const onPause = () => { setIsPlaying(false); reportPlaybackState(); };
         const onError = () => {
             wantPlaying.current = false;
             setIsPlaying(false);
+            reportPlaybackState();
         };
+        const onTimeUpdate = () => reportPlaybackState();
         video.addEventListener('play', onPlay);
         video.addEventListener('pause', onPause);
         video.addEventListener('error', onError);
+        video.addEventListener('timeupdate', onTimeUpdate);
+
+        if (initialPlaying) {
+            if (initialTime !== undefined && initialTime > 0 && video.readyState < 1) {
+                const start = () => {
+                    try {
+                        video.currentTime = initialTime;
+                    } catch {
+                        // ignore
+                    }
+                    setPlaying(true);
+                };
+                video.addEventListener('loadedmetadata', start, { once: true });
+            } else {
+                setPlaying(true);
+            }
+        }
+
         return () => {
             video.removeEventListener('play', onPlay);
             video.removeEventListener('pause', onPause);
             video.removeEventListener('error', onError);
-        };
+            video.removeEventListener('timeupdate', onTimeUpdate);
+        }
     }, []);
 
     // Autoplay while the video is in view and pause when it scrolls away.
     useEffect(() => {
+        if (!autoPlayInView) return;
+
         const container = containerRef.current;
         if (!container) return;
 
@@ -165,6 +246,52 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
         setPlaying(true);
     }
 
+    function openFullscreen() {
+        const video = videoRef.current;
+        const state: VideoPlaybackState = {
+            currentTime: video ? video.currentTime : 0,
+            muted: video ? video.muted : true,
+            playing: video ? !video.paused : isPlaying,
+        };
+        modalStartRef.current = state;
+        modalPlaybackRef.current = state;
+        modalOpenRef.current = true;
+        setFullscreen(true);
+        setPlaying(false);
+    }
+
+    function closeFullscreen() {
+        const last = modalPlaybackRef.current ?? modalStartRef.current;
+        modalOpenRef.current = false;
+        setFullscreen(false);
+
+        const video = videoRef.current;
+        if (video && last) {
+            const restore = () => {
+                try {
+                    video.currentTime = last.currentTime;
+                } catch {
+                    // ignore seek failure if metadata is unavailable
+                }
+                if (last.playing) {
+                    video.muted = last.muted;
+                    setShowMutedIcon(last.muted);
+                    setPlaying(true);
+                } else {
+                    setPlaying(false);
+                    video.muted = last.muted;
+                    setShowMutedIcon(last.muted);
+                }
+            };
+            if (video.readyState >= 1) {
+                restore();
+            } else {
+                video.addEventListener('loadedmetadata', restore, { once: true });
+            }
+        }
+        modalPlaybackRef.current = null;
+    }
+
     return <MediaContainer style={{ ...style }}
     >
         <div ref={containerRef} role='button' aria-label='video' style={{ cursor: 'pointer', position: 'relative', display: 'flex', width: '100%', height: '100%' }}
@@ -186,6 +313,7 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
                     const nextMuted = !video.muted;
                     video.muted = nextMuted;
                     setShowMutedIcon(nextMuted);
+                    reportPlaybackState();
                 } else {
                     setShowMutedIcon(!showMutedIcon);
                 }
@@ -207,8 +335,12 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
             <div onClick={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
-                setPlaying(false);
-                return onExitFullscreen != null ? onExitFullscreen() : setFullscreen(true);
+                if (onExitFullscreen != null) {
+                    reportPlaybackState();
+                    onExitFullscreen();
+                    return;
+                }
+                openFullscreen();
             }}>
                 <span className="material-symbols-outlined" style={{
                     fontSize: 32,
@@ -224,10 +356,20 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
 
             <video muted loop playsInline preload="metadata" ref={videoRef} src={src} style={{ width: '100%', height: '100%' }} {...props} > </video>
 
-            {onExitFullscreen == null && <ReactModal isOpen={fullscreen} onRequestClose={() => setFullscreen(false)} style={{
+            {onExitFullscreen == null && <ReactModal isOpen={fullscreen} onRequestClose={closeFullscreen} style={{
                 overlay: { backgroundColor: 'rgba(0,0,0,0.8)', zIndex: 1000 },
             }}>
-                <Video onExitFullscreen={() => setFullscreen(false)} src={src} style={{ objectFit: 'inherit', margin: 0 }} muted={muted} />
+                <Video
+                    onExitFullscreen={closeFullscreen}
+                    src={src}
+                    style={{ objectFit: 'inherit', margin: 0 }}
+                    muted={muted}
+                    initialTime={modalStartRef.current?.currentTime ?? 0}
+                    initialMuted={modalStartRef.current?.muted ?? true}
+                    initialPlaying={modalStartRef.current?.playing ?? true}
+                    autoPlayInView={false}
+                    onPlaybackStateChange={(state) => { modalPlaybackRef.current = state; }}
+                />
             </ReactModal>}
 
         </div>
