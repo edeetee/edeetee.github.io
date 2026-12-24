@@ -176,7 +176,6 @@ function makeRendererOnCanvas(
 
     let pageVisible = !document.hidden;
     let onScreen = true;
-    let contentOpen = document.querySelector('[data-page-open]')?.getAttribute('data-page-open') === 'true';
 
     let frameHandle: { cancel: () => void } | null = null;
     let lastRenderTime = 0;
@@ -185,7 +184,7 @@ function makeRendererOnCanvas(
 
     function startFrame() {
         if (frameHandle || !frameCallback) return;
-        if (!pageVisible || !onScreen || contentOpen) return;
+        if (!pageVisible || !onScreen) return;
         if (reducedMotion && settledFrames >= SETTLE_FRAMES && !pendingResize) return;
         frameHandle = regl.frame(frameCallback);
     }
@@ -218,18 +217,6 @@ function makeRendererOnCanvas(
         else stopFrame();
     });
     intersectionObserver?.observe(canvas);
-
-    const appRoot = document.querySelector<HTMLElement>('[data-page-open]');
-    const pageOpenObserver = appRoot && typeof MutationObserver !== 'undefined'
-        ? new MutationObserver(() => {
-            const next = appRoot.getAttribute('data-page-open') === 'true';
-            if (next === contentOpen) return;
-            contentOpen = next;
-            if (contentOpen) stopFrame();
-            else startFrame();
-        })
-        : null;
-    pageOpenObserver?.observe(appRoot as HTMLElement, { attributes: true, attributeFilter: ['data-page-open'] });
 
     // older Safari only has the deprecated addListener/removeListener pair
     const listenReducedMotion = (fn: () => void) => {
@@ -269,7 +256,7 @@ function makeRendererOnCanvas(
         const now = performance.now();
         const dt = lastRenderTime === 0 ? FRAME_INTERVAL : now - lastRenderTime;
 
-        if (!pageVisible || !onScreen || contentOpen) {
+        if (!pageVisible || !onScreen) {
             // don't accumulate the time we spent paused
             lastRenderTime = 0;
             accumulator = 0;
@@ -324,7 +311,6 @@ function makeRendererOnCanvas(
 
     return () => {
         stopFrame();
-        pageOpenObserver?.disconnect();
         intersectionObserver?.disconnect();
         window.removeEventListener("pointermove", onPointerMove);
         window.removeEventListener("pointerdown", press);
