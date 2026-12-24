@@ -37,6 +37,24 @@ html {
     filter: brightness(0.45);
 }
 
+.headshot {
+    position: fixed;
+    right: -16px;
+    bottom: -16px;
+    z-index: 10;
+}
+
+@media (pointer: coarse) {
+    /* Anchor to the overhanging stage in the same screen position as the old
+       fixed placement, so the headshot paints behind the mobile browser
+       controls instead of being clipped at the viewport edge. */
+    .headshot {
+        position: absolute;
+        right: -16px;
+        bottom: calc(220px - 16px);
+    }
+}
+
 /* iOS Safari never paints position:fixed layers under the floating browser
    controls, but it does paint normal-flow content that runs past the bottom of
    the screen. On phones the canvas is therefore absolutely positioned in
@@ -53,7 +71,7 @@ html {
         position: relative;
         /* overhang past the screen so Safari paints the canvas behind its
            floating bottom controls */
-        height: calc(100dvh + 180px);
+        height: calc(100dvh + 220px);
     }
 
     .bg {

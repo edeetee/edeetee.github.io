@@ -89,23 +89,16 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
     const headshot = (
         <div
             ref={imageRef}
+            className="headshot"
             onClick={onClick}
             onMouseEnter={() => mouse_over.current = true}
             onMouseLeave={() => mouse_over.current = false}
             style={{
-                position: "fixed",
                 cursor: "pointer",
-                // width: "20vw",
-                // margin: 64,
-                right: -16,
-                bottom: -16,
-                //  top: -32,
-                // bottom: -150,
                 transformOrigin: "50% 50%",
                 transform: calc_transform(),
                 opacity: 1 - hide_progress.current,
                 pointerEvents: hidden ? "none" : "auto",
-                zIndex: 10,
                 overflow: 'hidden',
                 borderRadius: '0 0 64px 64px',
                 clipPath: 'inset(0 0 0 0 round 0 0 64px 64px)',
@@ -116,8 +109,9 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
         </div>
     )
 
-    // Portal out of the scrollable app shell: its overflow was clipping the
-    // headshot at the viewport/app-shell edge while sliding in and out.
+    // Portal into the stage outside the scrollable app shell so the headshot
+    // isn't clipped by the shell or the viewport edge while sliding in and out.
     if (!mounted) return null;
-    return createPortal(headshot, document.body);
+    const stage = document.querySelector(".stage");
+    return createPortal(headshot, stage || document.body);
 }
