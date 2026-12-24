@@ -5,7 +5,7 @@
  */
 
 const MASK_WIDTH = 192;
-const PADDING = 32; // CSS px of extra darkness around each line box
+const PADDING = 128; // CSS px of extra darkness around each line box
 
 type CachedRect = {
     x: number;
