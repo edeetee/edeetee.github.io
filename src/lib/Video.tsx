@@ -13,6 +13,7 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
 
     const containerRef = useRef<HTMLDivElement>(null)
     const videoRef = useRef<HTMLVideoElement>(null)
+    const wantPlaying = useRef(false)
 
     const unmutable = !muted ?? false;
 
@@ -28,6 +29,8 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
             setPlaying(false)
             return;
         }
+
+        wantPlaying.current = shouldPlay;
         const video = videoRef.current;
 
         if (!shouldPlay) {
@@ -45,29 +48,73 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
             return;
         }
 
-        const playPromise = video.play();
+        // Safari/iOS may reject a play() while the previous attempt is still
+        // settling, so only start from an actually-paused element.
+        if (!video.paused) {
+            setIsPlaying(true);
+            return;
+        }
+
+        let playPromise: Promise<void> | undefined;
+        try {
+            playPromise = video.play();
+        } catch {
+            playPromise = undefined;
+        }
+
         if (playPromise) {
             playPromise
-                .then(() => setIsPlaying(true))
+                .then(() => {
+                    if (wantPlaying.current && videoRef.current && !videoRef.current.paused) {
+                        setIsPlaying(true);
+                    }
+                })
                 .catch(() => {
+                    if (!wantPlaying.current || !videoRef.current) return;
                     // Browsers only allow unmuted autoplay after a gesture; fall
                     // back to muted playback, which is always allowed.
-                    video.muted = true;
-                    const mutedPromise = video.play();
+                    const retryVideo = videoRef.current;
+                    retryVideo.muted = true;
+                    setShowMutedIcon(true);
+                    const mutedPromise = retryVideo.play();
                     if (mutedPromise) {
                         mutedPromise
-                            .then(() => setIsPlaying(true))
-                            .catch(() => setIsPlaying(false));
+                            .then(() => {
+                                if (wantPlaying.current && videoRef.current && !videoRef.current.paused) {
+                                    setIsPlaying(true);
+                                }
+                            })
+                            .catch(() => {
+                                if (wantPlaying.current) setIsPlaying(false);
+                            });
                     }
                 });
-        } else {
+        } else if (wantPlaying.current) {
             setIsPlaying(true);
         }
     }
 
     useEffect(() => {
-        if (videoRef.current != null)
-            videoRef.current.volume = 0.5;
+        const video = videoRef.current;
+        if (video == null) return;
+        video.volume = 0.5;
+
+        // Keep the play icon in sync with reality (autoplay can be interrupted
+        // by the browser, scrolling, or decode limits).
+        const onPlay = () => setIsPlaying(true);
+        const onPause = () => setIsPlaying(false);
+        const onError = () => {
+            wantPlaying.current = false;
+            setIsPlaying(false);
+        };
+        video.addEventListener('play', onPlay);
+        video.addEventListener('pause', onPause);
+        video.addEventListener('error', onError);
+        return () => {
+            video.removeEventListener('play', onPlay);
+            video.removeEventListener('pause', onPause);
+            video.removeEventListener('error', onError);
+        };
     }, []);
 
     // Autoplay while the video is in view and pause when it scrolls away.
@@ -94,6 +141,30 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
         return () => observer.disconnect();
     }, []);
 
+    function onVideoClick(e: React.MouseEvent<HTMLDivElement>) {
+        e.preventDefault();
+        const video = videoRef.current;
+
+        if (video && !video.paused) {
+            if (unmutable && video.muted) {
+                video.muted = false;
+                setShowMutedIcon(false);
+                return;
+            }
+            setPlaying(false);
+            return;
+        }
+
+        // Video is paused (or not loaded yet): a real click is a user gesture,
+        // so unmute it and try playback immediately. This also retries videos
+        // whose autoplay was interrupted by the browser.
+        if (unmutable && video) {
+            video.muted = false;
+            setShowMutedIcon(false);
+        }
+        setPlaying(true);
+    }
+
     return <MediaContainer style={{ ...style }}
     >
         <div ref={containerRef} role='button' aria-label='video' style={{ cursor: 'pointer', position: 'relative', display: 'flex', width: '100%', height: '100%' }}
@@ -105,22 +176,20 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
                     }
                 }
             }
-            onClick={
-                (e) => {
-                    if (e.currentTarget) {
-                        e.preventDefault()
-                        if (unmutable && videoRef.current?.muted) {
-                            videoRef.current.muted = false;
-                            setShowMutedIcon(false)
-                            if (isPlaying)
-                                return;
-                        }
-                        setPlaying(!isPlaying)
-                    }
-                }
-            }
+            onClick={onVideoClick}
         >
-            {unmutable && <span role='button' aria-label='toggle audio' onClick={(e) => { e.preventDefault(); setShowMutedIcon(!showMutedIcon) }} className="material-symbols-outlined" style={{ position: 'absolute', color: 'white', fontSize: 32, zIndex: 1 }}>
+            {unmutable && <span role='button' aria-label='toggle audio' onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const video = videoRef.current;
+                if (video) {
+                    const nextMuted = !video.muted;
+                    video.muted = nextMuted;
+                    setShowMutedIcon(nextMuted);
+                } else {
+                    setShowMutedIcon(!showMutedIcon);
+                }
+            }} className="material-symbols-outlined" style={{ position: 'absolute', color: 'white', fontSize: 32, zIndex: 1 }}>
                 {showMutedIcon ? 'no_sound' : 'volume_up'}
             </span>}
 
@@ -153,7 +222,7 @@ export const Video = ({ style, src, muted, onExitFullscreen, ...props }: VideoPr
                 }}>fullscreen</span>
             </div>
 
-            <video muted loop playsInline preload="none" ref={videoRef} src={src} style={{ width: '100%', height: '100%' }} {...props} > </video>
+            <video muted loop playsInline preload="metadata" ref={videoRef} src={src} style={{ width: '100%', height: '100%' }} {...props} > </video>
 
             {onExitFullscreen == null && <ReactModal isOpen={fullscreen} onRequestClose={() => setFullscreen(false)} style={{
                 overlay: { backgroundColor: 'rgba(0,0,0,0.8)', zIndex: 1000 },
