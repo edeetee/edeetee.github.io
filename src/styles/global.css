@@ -157,6 +157,20 @@ h3 {
     font-weight: 500;
 }
 
+/* Native fullscreen for the whole player container, keeping the same
+   <video> element and its already-decoded frames/cache. */
+.video-player:fullscreen {
+    width: 100vw !important;
+    height: 100vh !important;
+    background: #000;
+}
+
+.video-player:fullscreen video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain;
+}
+
 .material-symbols-outlined {
     font-variation-settings:
         'FILL' 0,

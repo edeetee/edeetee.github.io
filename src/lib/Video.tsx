@@ -44,6 +44,7 @@ export const Video = ({
     const [isPlaying, setIsPlaying] = useState(false);
 
     const [fullscreen, setFullscreen] = useState(false);
+    const [nativeFullscreen, setNativeFullscreen] = useState(false);
     const modalOpenRef = useRef(false);
     const modalStartRef = useRef<VideoPlaybackState | null>(null);
     const modalPlaybackRef = useRef<VideoPlaybackState | null>(null);
@@ -172,6 +173,13 @@ export const Video = ({
         video.addEventListener('error', onError);
         video.addEventListener('timeupdate', onTimeUpdate);
 
+        const onFullscreenChange = () => {
+            setNativeFullscreen(document.fullscreenElement === containerRef.current);
+        };
+        document.addEventListener('fullscreenchange', onFullscreenChange);
+        const onWebkitEndFullscreen = () => setNativeFullscreen(false);
+        video.addEventListener('webkitendfullscreen', onWebkitEndFullscreen);
+
         if (initialPlaying) {
             if (initialTime !== undefined && initialTime > 0 && video.readyState < 1) {
                 const start = () => {
@@ -193,6 +201,8 @@ export const Video = ({
             video.removeEventListener('pause', onPause);
             video.removeEventListener('error', onError);
             video.removeEventListener('timeupdate', onTimeUpdate);
+            document.removeEventListener('fullscreenchange', onFullscreenChange);
+            video.removeEventListener('webkitendfullscreen', onWebkitEndFullscreen);
         }
     }, []);
 
@@ -246,6 +256,55 @@ export const Video = ({
         setPlaying(true);
     }
 
+    function toggleFullscreen() {
+        const container = containerRef.current;
+        const video = videoRef.current;
+        if (!container || !video) return;
+
+        if (document.fullscreenElement === container) {
+            if (document.exitFullscreen) {
+                document.exitFullscreen().catch(() => undefined);
+            }
+            return;
+        }
+
+        const webkitVideo = video as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+            || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+        // iPhone/iPad: native video fullscreen uses the exact same element, so
+        // there is no second load and playback continues seamlessly.
+        if (isIOS && typeof webkitVideo.webkitEnterFullscreen === 'function') {
+            webkitVideo.webkitEnterFullscreen();
+            setNativeFullscreen(true);
+            return;
+        }
+
+        if (typeof container.requestFullscreen === 'function') {
+            container.requestFullscreen()
+                .then(() => setNativeFullscreen(true))
+                .catch(() => {
+                    if (typeof webkitVideo.webkitEnterFullscreen === 'function') {
+                        webkitVideo.webkitEnterFullscreen();
+                        setNativeFullscreen(true);
+                    } else {
+                        openFullscreen();
+                    }
+                });
+            return;
+        }
+
+        if (typeof webkitVideo.webkitEnterFullscreen === 'function') {
+            webkitVideo.webkitEnterFullscreen();
+            setNativeFullscreen(true);
+            return;
+        }
+
+        // Fallback for browsers without a fullscreen API: the modal copy
+        // resumes from the preserved timestamp.
+        openFullscreen();
+    }
+
     function openFullscreen() {
         const video = videoRef.current;
         const state: VideoPlaybackState = {
@@ -294,7 +353,7 @@ export const Video = ({
 
     return <MediaContainer style={{ ...style }}
     >
-        <div ref={containerRef} role='button' aria-label='video' style={{ cursor: 'pointer', position: 'relative', display: 'flex', width: '100%', height: '100%' }}
+        <div ref={containerRef} className="video-player" role='button' aria-label='video' style={{ cursor: 'pointer', position: 'relative', display: 'flex', width: '100%', height: '100%' }}
             onMouseOver={
                 (e) => {
                     e.preventDefault()
@@ -340,7 +399,7 @@ export const Video = ({
                     onExitFullscreen();
                     return;
                 }
-                openFullscreen();
+                toggleFullscreen();
             }}>
                 <span className="material-symbols-outlined" style={{
                     fontSize: 32,
@@ -351,7 +410,7 @@ export const Video = ({
                     zIndex: 1,
                     // cursor: 'zoom-in'
                     // transform: 'translate(-50%, -50%)'
-                }}>fullscreen</span>
+                }}>{nativeFullscreen ? 'fullscreen_exit' : 'fullscreen'}</span>
             </div>
 
             <video muted loop playsInline preload="metadata" ref={videoRef} src={src} style={{ width: '100%', height: '100%' }} {...props} > </video>
