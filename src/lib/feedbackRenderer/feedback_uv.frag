@@ -81,9 +81,9 @@ void main () {
     vec2 noiseCell = floor(uv * res / 3.0);
     float noiseFrame = floor(t * 4.0);
     float randomCell = hash21(noiseCell + vec2(noiseFrame * 17.0, noiseFrame * 31.0));
-    // Binary random masking: 50% of cells are masked by default, and
-    // maskStrength increases the probability that a cell gets masked.
-    float maskProbability = clamp(0.5 + maskStrength, 0.0, 1.0);
+    // Binary random masking: maskStrength is the probability of a cell
+    // being masked (0 = 0%, 0.5 = 50%, 1 = 100%).
+    float maskProbability = clamp(maskStrength, 0.0, 1.0);
     float masked = step(1.0 - maskProbability, randomCell);
     float textMaskAmount = textMaskValue * masked;
     outUv = mix(outUv, uv, textMaskAmount);
