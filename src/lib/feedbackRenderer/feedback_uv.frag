@@ -25,9 +25,9 @@ vec2 snoise32(vec3 pos){
 }
 
 float hash21(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
 }
 
 void main () {
@@ -81,8 +81,10 @@ void main () {
     // One random sample per buffer pixel (same pixel space as the rest of the
     // shader), re-randomised every rendered frame.
     vec2 pixel = floor(uv * res);
-    float noiseFrame = floor(t * 60.0);
-    float randomPixel = hash21(pixel + vec2(noiseFrame * 17.0, noiseFrame * 31.0));
+    // Keep the seed small: t includes a large time offset, and feeding huge
+    // coordinates into a hash loses float precision and collapses the noise.
+    float noiseFrame = mod(floor(t * 60.0), 512.0);
+    float randomPixel = hash21(pixel + vec2(noiseFrame * 1.37, noiseFrame * 0.71));
     // Binary random masking: maskStrength is the probability of a pixel
     // being masked (0 = 0%, 0.5 = 50%, 1 = 100%).
     float maskProbability = clamp(maskStrength, 0.0, 1.0);
