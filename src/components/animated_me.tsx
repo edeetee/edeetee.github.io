@@ -10,7 +10,7 @@ const CLICK_PERIOD_MS = 5000;
 const CLICK_FREQ = (Math.PI * 2) / CLICK_PERIOD_MS;
 const HOVER_FREQ = 0.003;
 /** gentle upward swim speed in CSS px per second when clicked */
-const SWIM_SPEED = 60;
+const SWIM_SPEED = 180;
 
 interface AnimatedMeProps {
     /** Slide the little guy off screen (used while a page is open) */
