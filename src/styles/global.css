@@ -34,7 +34,7 @@ html {
 /* Dim the whole background (including behind mobile browser controls) while a
    content page is open. */
 .stage:has([data-page-open="true"]) .bg {
-    filter: brightness(0.45);
+    filter: brightness(0.725);
 }
 
 .headshot {
