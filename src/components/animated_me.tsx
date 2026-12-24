@@ -9,6 +9,8 @@ const CLICK_AMPLITUDE_DEG = 10;
 const CLICK_PERIOD_MS = 5000;
 const CLICK_FREQ = (Math.PI * 2) / CLICK_PERIOD_MS;
 const HOVER_FREQ = 0.003;
+/** gentle upward swim speed in CSS px per second when clicked */
+const SWIM_SPEED = 60;
 
 interface AnimatedMeProps {
     /** Slide the little guy off screen (used while a page is open) */
@@ -30,6 +32,7 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
 
     const cur_rotation = useRef(offset_rotation);
     const offset = useRef(0);
+    const lastTime = useRef(0);
 
     function calc_transform() {
         const now = Date.now();
@@ -55,10 +58,18 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
     }
 
     function onFrame() {
+        const now = performance.now();
+        const dt = lastTime.current === 0 ? 1 / 60 : Math.min(0.05, (now - lastTime.current) / 1000);
+        lastTime.current = now;
+
         const aim_hidden = hiddenRef.current ? 1 : 0;
         hide_progress.current += (aim_hidden - hide_progress.current) * 0.05;
         if (Math.abs(aim_hidden - hide_progress.current) < 0.0005) {
             hide_progress.current = aim_hidden;
+        }
+
+        if (clicked.current && !hiddenRef.current) {
+            offset.current -= SWIM_SPEED * dt;
         }
 
         if (imageRef.current) {
@@ -71,6 +82,7 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
         } else {
             frameRef.current = null;
             runningRef.current = false;
+            lastTime.current = 0;
         }
     }
 
@@ -78,6 +90,7 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
         if (runningRef.current || frameRef.current != null) return;
         if (!needsAnimation()) return;
         runningRef.current = true;
+        lastTime.current = 0;
         frameRef.current = requestAnimationFrame(onFrame);
     }
 
