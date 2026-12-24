@@ -23,7 +23,9 @@ export const AnimatedMe = ({ hidden = false }: AnimatedMeProps) => {
 
     // animation state lives in refs so the single rAF loop always reads current values
     const hiddenRef = useRef(hidden);
-    const hide_progress = useRef(0);
+    // If the site is opened directly on a content page, start already hidden
+    // instead of animating a visible headshot off screen.
+    const hide_progress = useRef(hidden ? 1 : 0);
     const frameRef = useRef<number | null>(null);
     const runningRef = useRef(false);
 
