@@ -87,8 +87,6 @@
     /* no backdrop-filter: the panel sits over a canvas that repaints every frame,
        so the blur was recomputed over the whole panel 30 times a second. */
     box-sizing: border-box;
-    margin-top: 32px;
-    margin-bottom: 32px;
     padding: 32px 48px;
 }
 
