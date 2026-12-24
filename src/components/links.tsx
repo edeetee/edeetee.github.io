@@ -9,8 +9,8 @@ interface LinkItem {
 
 const linkItems: LinkItem[] = [
     {
-        title: "edeetee@gmail.com",
-        url: "mailto:edeetee@gmail.com",
+        title: "edward@edt.nz",
+        url: "mailto:edward@edt.nz",
         mdiPath: mdiAt
     },
     {

@@ -105,7 +105,7 @@ export const Main: React.FC = () => {
                     <br />
                     <div suppressHydrationWarning>
                         0224998841<br />
-                        dev@edt.nz<br />
+                        edward@edt.nz<br />
                         www.edt.nz
                     </div>
                 </div>
