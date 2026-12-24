@@ -17,7 +17,6 @@ uniform vec2 res;
 uniform float hyperdrive;
 uniform sampler2D textMask;
 uniform float maskStrength;
-uniform vec2 cssRes;
 
 #define PI 3.1415926538
 
@@ -79,10 +78,10 @@ void main () {
     // Break the mask up with animated random speckle so occasional fluid
     // features leak through the darkened text area instead of it being
     // uniformly masked.
-    // One random sample per CSS pixel (not per drawing-buffer pixel, which is
-    // resolution-scaled and often larger on phones).
-    vec2 pixel = floor(uv * cssRes);
-    float noiseFrame = floor(t * 4.0);
+    // One random sample per buffer pixel (same pixel space as the rest of the
+    // shader), re-randomised every rendered frame.
+    vec2 pixel = floor(uv * res);
+    float noiseFrame = floor(t * 60.0);
     float randomPixel = hash21(pixel + vec2(noiseFrame * 17.0, noiseFrame * 31.0));
     // Binary random masking: maskStrength is the probability of a pixel
     // being masked (0 = 0%, 0.5 = 50%, 1 = 100%).

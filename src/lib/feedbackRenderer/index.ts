@@ -77,7 +77,6 @@ export const FeedbackRenderer: (regl: Regl) => {onFrame: (frame: FrameInfo) => v
     const mouseVel = [0, 0]
     const aspectVec = [1, 1]
     const res = [0, 0]
-    const cssRes = [1, 1]
 
     const timestamp = (Date.now() / 1000) % 1000;
 
@@ -112,14 +111,13 @@ export const FeedbackRenderer: (regl: Regl) => {onFrame: (frame: FrameInfo) => v
     });
     let maskVersion = -1;
 
-    const processFeedback = regl<{ texture: Framebuffer2D, textMask: Texture2D, maskStrength: number, cssRes: number[] }, Record<string, never>, FramebufferPass>({
+    const processFeedback = regl<{ texture: Framebuffer2D, textMask: Texture2D, maskStrength: number }, Record<string, never>, FramebufferPass>({
       frag: feedbackUvFrag,
 
       uniforms: {
         texture: (_ctx: DefaultContext, props: FramebufferPass | SamplePass) => props.source,
         textMask: maskTexture,
         maskStrength: 0.9,
-        cssRes: cssRes,
       },
 
       framebuffer: (_ctx: DefaultContext, props: FramebufferPass) => props.target,
@@ -198,9 +196,7 @@ export const FeedbackRenderer: (regl: Regl) => {onFrame: (frame: FrameInfo) => v
         lastMousePress = lastTime;
       },
 
-      onFrame: ({ viewportHeight, viewportWidth, time, cssWidth, cssHeight }) => {
-        cssRes[0] = cssWidth;
-        cssRes[1] = cssHeight;
+      onFrame: ({ viewportHeight, viewportWidth, time }) => {
         framePeriod = lastTime === 0 ? expectedFramePeriod : time - lastTime;
         lastTime = time;
 
